@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talaria Spark — Harmonia | Offline Audio Visualizer &amp; dvLED VJ Console</title>
+  <meta name="description" content="Harmonia by Talaria Spark: 100% offline, portable Windows music visualizer, dvLED output canvas, Built-In Music Library, and audio-reactive Studio lyrics.">
+  <style>
+    :root {
+      --bg: #080b12;
+      --bg-elev: #0e1420;
+      --card: #121a28;
+      --card-hover: #172133;
+      --border: #243044;
+      --text: #e8eef5;
+      --muted: #94a3b8;
+      --cyan: #00e5ff;
+      --magenta: #e0249a;
+      --gold: #f2b94b;
+      --green: #34d399;
+      --radius: 12px;
+      --maxw: 1140px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(900px 460px at 15% -5%, rgba(0, 229, 255, 0.12), transparent 60%),
+        radial-gradient(800px 460px at 88% 0%, rgba(224, 36, 154, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap {
+      width: 100%;
+      max-width: var(--maxw);
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Top Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(8, 11, 18, 0.84);
+      border-bottom: 1px solid rgba(36, 48, 68, 0.75);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 66px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(224, 36, 154, 0.16));
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      display: grid;
+      place-items: center;
+    }
+    .brand-sub {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 9px;
+      font-weight: 650;
+      font-size: 15px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover {
+      text-decoration: none;
+      background: var(--card-hover);
+      border-color: #384a68;
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #00c4de, #7a5cff 55%, #d6228f);
+      border-color: rgba(0, 229, 255, 0.55);
+      color: #ffffff;
+      box-shadow: 0 8px 28px rgba(0, 229, 255, 0.18);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1ae9ff, #8a6eff 55%, #e834a0);
+      border-color: var(--cyan);
+    }
+    .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 7px; }
+
+    /* Hero */
+    .hero { padding: 62px 0 42px; text-align: center; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.30);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 auto 16px;
+      max-width: 820px;
+      font-size: clamp(34px, 5vw, 54px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+    }
+    .grad-text {
+      background: linear-gradient(90deg, var(--cyan), #a78bfa 50%, var(--magenta));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-lead {
+      margin: 0 auto 28px;
+      max-width: 700px;
+      color: var(--muted);
+      font-size: clamp(16px, 2vw, 19px);
+    }
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .meta-pills {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 38px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .meta-pill {
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+    .hero-shot {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 229, 255, 0.32);
+      background: #000000;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 48px rgba(0, 229, 255, 0.08);
+    }
+    .hero-shot img { display: block; width: 100%; height: auto; }
+
+    /* Sections */
+    section { padding: 54px 0; }
+    .sec-head { margin-bottom: 26px; }
+    .sec-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.015em;
+    }
+    .sec-sub { margin: 0; color: var(--muted); max-width: 680px; }
+
+    /* Grid cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 18px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .shot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+    .shot-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+    .shot-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #05080f;
+      border-bottom: 1px solid var(--border);
+    }
+    .shot-card.wide { grid-column: 1 / -1; }
+    .shot-card.wide img { aspect-ratio: auto; max-height: 150px; object-fit: contain; background: #000; }
+    .shot-cap { padding: 12px 14px; }
+    .shot-cap strong { display: block; font-size: 14.5px; margin-bottom: 3px; }
+    .shot-cap span { color: var(--muted); font-size: 13px; }
+
+    /* Download & Verify */
+    .dl-box {
+      background: linear-gradient(145deg, rgba(18, 26, 40, 0.96), rgba(11, 16, 26, 0.98));
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 14px;
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 820px) {
+      .dl-box { grid-template-columns: 1fr; }
+    }
+    ol.steps { margin: 14px 0 0; padding-left: 20px; color: var(--muted); }
+    ol.steps li { margin-bottom: 7px; }
+    ol.steps strong { color: var(--text); }
+    .code-box {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 13px;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 32px;
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .foot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: rgba(5, 7, 12, 0.90);
+      backdrop-filter: blur(6px);
+    }
+    .lightbox.open { display: grid; }
+    .lightbox-inner {
+      max-width: 1280px;
+      width: 100%;
+      text-align: center;
+    }
+    .lightbox-inner img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+    .lightbox-cap { margin-top: 10px; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L14.8 8.8L22 10L16 14.8L17.6 22L12 18.2L6.4 22L8 14.8L2 10L9.2 8.8L12 2Z" stroke="#00E5FF" stroke-width="1.6" fill="rgba(0,229,255,0.14)"/>
+            <circle cx="12" cy="12" r="2.2" fill="#F2B94B"/>
+          </svg>
+        </span>
+        <span>
+          TALARIA SPARK
+          <span class="brand-sub">Harmonia</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#download">Download</a>
+        <a href="./Quick_Start_Guide.html">Quick Start</a>
+        <a class="btn btn-sm btn-primary" href="https://github.com/jbutrum/harmonia/releases/latest/download/Harmonia-Portable.zip">Download ZIP</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="eyebrow">Talaria Spark · 100% Offline Windows App</div>
+        <h1><span class="grad-text">Harmonia</span> — Sound &amp; Light in Exact Measure</h1>
+        <p class="hero-lead">
+          A portable Windows music visualizer, pixel-exact dvLED output canvas, Built-In Music Library,
+          and audio-reactive Studio lyric engine. Unzip and run anywhere — no Python, no cloud, no telemetry.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/jbutrum/harmonia/releases/latest/download/Harmonia-Portable.zip">
+            Download Harmonia-Portable.zip
+          </a>
+          <a class="btn" href="https://github.com/jbutrum/harmonia/releases">
+            GitHub Releases
+          </a>
+          <a class="btn" href="https://github.com/jbutrum/harmonia">
+            View Source on GitHub
+          </a>
+        </div>
+        <div class="meta-pills">
+          <span class="meta-pill">Windows 10 / 11 (64-bit)</span>
+          <span class="meta-pill">Zero Install · USB Portable</span>
+          <span class="meta-pill">1:1 Physical Pixel dvLED Output</span>
+          <span class="meta-pill">MIT Licensed Source</span>
+        </div>
+        <div class="hero-shot">
+          <img src="./screenshots/01-output-reactive-lyrics.png" alt="Harmonia 1080p visualizer output with audio-reactive lyrics">
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-kicker">Built For Live Stages, Classrooms &amp; dvLED Walls</div>
+          <h2>Everything needed for sound-reactive visuals — completely offline</h2>
+          <p class="sec-sub">Run from a folder or USB stick with zero registry writes, zero %APPDATA% clutter, and instant Easy / Studio / Pro modes.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-badge">dvLED &amp; Transparent Overlay</span>
+            <h3>1:1 Physical Pixels &amp; True Black Floor</h3>
+            <p>Frameless, always-on-top output with PassThrough DPI scaling, true <code>#000000</code> LED-off black, click-through overlay mode, software dimmer (5–100%), and fade-out or instant Blackout.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">Live Audio + Built-In Player</span>
+            <h3>System Loopback, Mic, Line-In &amp; Local Files</h3>
+            <p>React immediately to existing PC audio via WASAPI loopback, plug in a mixer or microphone with Auto-Gain &amp; Noise Gate, or play WAV, FLAC, MP3, Ogg, M4A, AAC, and WMA tracks locally.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">Studio Mode Lyrics</span>
+            <h3>Offline .LRC &amp; Audio-Reactive Text</h3>
+            <p>Loads sidecar <code>.lrc</code> files and Enhanced-LRC word timing locally with strict <em>Auto-Show When Present</em> (OFF by default), Vocal Halo, Backing Pill EQ, and wide-ribbon auto-simplify.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">Classic Library Browser</span>
+            <h3>Genre, Artist &amp; Album Facets + Album Grid</h3>
+            <p>Browse large collections offline with SQLite indexing, <code>Has Lyrics (LRC)</code> filtering, cover art thumbnails, List &amp; Album Grid views, and a non-destructive Up Next queue.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-kicker">Visual Tour</div>
+          <h2>Console, Library, Wide Ribbon &amp; Transparent Overlay</h2>
+          <p class="sec-sub">Click any screenshot to inspect it full-size.</p>
+        </div>
+        <div class="gallery-grid">
+          <figure class="shot-card" data-cap="Studio Mode — Audio-Reactive Lyrics, Vocal Halo &amp; Auto-Show When Present">
+            <img src="./screenshots/02-studio-mode.png" alt="Studio Mode reactive lyrics controls">
+            <figcaption class="shot-cap">
+              <strong>Studio Mode Controls</strong>
+              <span>Audio-Reactive styling, timing offset, and live pixel preview</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Classic Library Browser (Alt+L / Ctrl+L) — Sidebar, Facets &amp; Has Lyrics (LRC)">
+            <img src="./screenshots/03-library-facets.png" alt="Harmonia Library browser with sidebar and facets">
+            <figcaption class="shot-cap">
+              <strong>Classic Library Browser</strong>
+              <span>Genre, Artist, and Album facets with folder &amp; LRC filtering</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Album Grid View — Cover Tiles &amp; Mythic Emblem Fallback">
+            <img src="./screenshots/04-library-album-grid.png" alt="Harmonia Album Grid view">
+            <figcaption class="shot-cap">
+              <strong>Album Grid View</strong>
+              <span>Square cover tiles with Play, Play Next, and Add to Queue</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Transparent Overlay — Per-Pixel Alpha Over Any Window or Video">
+            <img src="./screenshots/06-transparent-overlay.png" alt="Transparent EQ overlay over neutral backdrop">
+            <figcaption class="shot-cap">
+              <strong>Transparent Click-Through Overlay</strong>
+              <span>Clean per-pixel alpha edges with zero black box artifacts</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card wide" data-cap="1920×128 Wide dvLED Ribbon — Backing Pill EQ">
+            <img src="./screenshots/05-wide-ribbon-banner.png" alt="Wide 1920x128 ribbon layout with Backing Pill EQ">
+            <figcaption class="shot-cap">
+              <strong>1920×128 Wide dvLED Ribbon Layout</strong>
+              <span>Legible, unclipped bars and centered lyric pill on ultra-wide LED fascia displays</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="dl-box">
+          <div>
+            <div class="sec-kicker">Get Harmonia</div>
+            <h2>Download Portable Release from GitHub</h2>
+            <p class="sec-sub">Everything runs inside one self-contained folder — safe for school PCs, venue laptops, and USB drives.</p>
+            <ol class="steps">
+              <li>Download <strong>Harmonia-Portable.zip</strong> from GitHub Releases.</li>
+              <li>Extract to a local folder or USB drive.</li>
+              <li>Launch <strong>Start_Harmonia.bat</strong> or <strong>Harmonia.exe</strong>.</li>
+              <li>Keep <code>config/</code>, <code>presets/</code>, <code>playlists/</code>, and <code>media/</code> beside the executable.</li>
+            </ol>
+            <div class="cta-row" style="justify-content: flex-start; margin-top: 20px; margin-bottom: 0;">
+              <a class="btn btn-primary" href="https://github.com/jbutrum/harmonia/releases/latest/download/Harmonia-Portable.zip">Download Harmonia-Portable.zip</a>
+              <a class="btn" href="https://github.com/jbutrum/harmonia/releases">All Releases &amp; Checksums</a>
+            </div>
+          </div>
+          <div>
+            <div class="sec-kicker" style="color: var(--cyan);">Verify Archive Integrity (PowerShell)</div>
+            <div class="code-box">
+              <code id="hashCmd">Get-FileHash .\Harmonia-Portable.zip -Algorithm SHA256</code>
+              <button class="btn btn-sm" type="button" id="copyBtn">Copy</button>
+            </div>
+            <p class="sec-sub" style="margin-top: 12px; font-size: 13.5px;">
+              Compare the output against the SHA-256 digest published on the <a href="https://github.com/jbutrum/harmonia/releases">GitHub Releases</a> page.
+            </p>
+            <p class="sec-sub" style="margin-top: 10px; font-size: 13.5px;">
+              Need a printable walkthrough? Open the offline <a href="./Quick_Start_Guide.html">Quick Start Guide</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-row">
+      <div><strong>Talaria Spark</strong> · Harmonia — Offline Audio Visualizer &amp; dvLED Console</div>
+      <div>
+        <a href="https://github.com/jbutrum/harmonia">GitHub Repository</a> ·
+        <a href="https://github.com/jbutrum/harmonia/releases">Releases</a> ·
+        <a href="https://github.com/jbutrum/harmonia/blob/main/LICENSE">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <div class="lightbox-inner">
+      <img id="lbImg" src="" alt="">
+      <div class="lightbox-cap" id="lbCap"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const lb = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lbImg");
+      const lbCap = document.getElementById("lbCap");
+      document.querySelectorAll(".shot-card").forEach(function (card) {
+        card.addEventListener("click", function () {
+          const img = card.querySelector("img");
+          lbImg.src = img.src;
+          lbImg.alt = img.alt;
+          lbCap.textContent = card.getAttribute("data-cap") || img.alt;
+          lb.classList.add("open");
+        });
+      });
+      lb.addEventListener("click", function () { lb.classList.remove("open"); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") lb.classList.remove("open");
+      });
+      const copyBtn = document.getElementById("copyBtn");
+      const hashCmd = document.getElementById("hashCmd");
+      if (copyBtn && hashCmd) {
+        copyBtn.addEventListener("click", function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(hashCmd.textContent.trim());
+            copyBtn.textContent = "Copied";
+            setTimeout(function () { copyBtn.textContent = "Copy"; }, 1600);
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
