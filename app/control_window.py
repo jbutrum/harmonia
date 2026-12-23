@@ -2722,6 +2722,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                 return
 
             devices = self.loopback.list_devices(mode=mode, refresh_pa=refresh_pa)
+            if mode == "pinned_loopback":
+                devices = [{"name": "Default Playback (Loopback)", "is_default": True}] + devices
             if not devices:
                 empty = (
                     "(No microphones detected)"
@@ -2737,14 +2739,20 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                 else (self.state.selected_device_name or self.state.last_loopback_device)
             )
             selected_idx = 0
+            matched_saved_device = False
             for i, dev in enumerate(devices):
                 name = dev["name"]
                 self.cmb_device.addItem(name)
                 self.easy_cmb_device.addItem(name)
                 if preferred and name == preferred:
                     selected_idx = i
+                    matched_saved_device = True
                 elif not preferred and dev.get("is_default"):
                     selected_idx = i
+            if preferred and mode == "pinned_loopback" and not matched_saved_device:
+                print("Harmonia: saved loopback device is unavailable; using Default Playback (Loopback)")
+                self.state.selected_device_name = ""
+                self.state.last_loopback_device = ""
             self.cmb_device.setCurrentIndex(selected_idx)
             self.easy_cmb_device.setCurrentIndex(selected_idx)
         finally:
@@ -2768,7 +2776,11 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         else:
             self.state.selected_device_name = name
         if mode == "pinned_loopback":
-            self.state.last_loopback_device = name
+            if name == "Default Playback (Loopback)":
+                self.state.last_loopback_device = ""
+                name = ""
+            else:
+                self.state.last_loopback_device = name
         self.loopback.start(mode=mode, device_name=name)
         self._update_audio_source_ui()
 

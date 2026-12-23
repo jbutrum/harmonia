@@ -15,13 +15,240 @@ import numpy as np
 
 from app.dsp import AudioRingBuffer
 
-try:
-    import pyaudiowpatch as pyaudio  # type: ignore[import-untyped]
+pyaudio: Any = None
+HAS_LOOPBACK = False
 
+
+class LoopbackUnavailableError(RuntimeError):
+    """Raised when PyAudioWPatch or a usable WASAPI loopback device is missing."""
+
+
+def _load_pyaudio() -> Any:
+    """Lazy-import PyAudioWPatch; never import it during app module startup."""
+    global pyaudio, HAS_LOOPBACK
+    if pyaudio is not None:
+        HAS_LOOPBACK = True
+        return pyaudio
+    try:
+        import pyaudiowpatch as module
+    except ImportError:
+        pyaudio = None
+        HAS_LOOPBACK = False
+        return None
+    pyaudio = module
     HAS_LOOPBACK = True
-except Exception:
-    pyaudio = None
-    HAS_LOOPBACK = False
+    return pyaudio
+
+
+def _loopback_available() -> bool:
+    return _load_pyaudio() is not None
+
+
+def list_wasapi_loopback_devices() -> list[dict[str, Any]]:
+    module = _load_pyaudio()
+    if module is None:
+        raise LoopbackUnavailableError(
+            "PyAudioWPatch is not installed. Native System Audio loopback is unavailable."
+        )
+    pa = None
+    try:
+        pa = module.PyAudio()
+        loopbacks = list(pa.get_loopback_device_info_generator())
+        if not loopbacks:
+            raise LoopbackUnavailableError("No WASAPI loopback device is currently available.")
+        default_name = ""
+        try:
+            default_name = str(module.PyAudio.get_default_wasapi_loopback if False else "")
+            default_name = str(pa.get_default_wasapi_loopback().get("name", ""))
+        except Exception:
+            default_name = ""
+        return [
+            {
+                "index": int(dev["index"]),
+                "name": str(dev["name"]),
+                "channels": max(1, int(dev.get("maxInputChannels", 2))),
+                "sample_rate": int(round(float(dev.get("defaultSampleRate", 48000)))),
+                "is_default": bool(default_name and str(dev.get("name", "")) == default_name),
+                "raw": dict(dev),
+            }
+            for dev in loopbacks
+        ]
+    except LoopbackUnavailableError:
+        raise
+    except Exception as exc:
+        raise LoopbackUnavailableError(f"Could not enumerate WASAPI loopback devices: {exc}") from exc
+    finally:
+        if pa is not None:
+            try:
+                pa.terminate()
+            except Exception:
+                pass
+
+
+class WasapiLoopbackCapture:
+    """Standalone native WASAPI loopback capture with a silence watchdog."""
+
+    def __init__(
+        self,
+        on_pcm: Any,
+        preferred_device_name: str = "",
+        frames_per_buffer: int = 1024,
+        silence_timeout_sec: float = 0.25,
+    ) -> None:
+        self._on_pcm = on_pcm
+        self._preferred_name = preferred_device_name
+        self._frames_per_buffer = max(32, int(frames_per_buffer))
+        self._silence_timeout_sec = max(0.03, float(silence_timeout_sec))
+        self._pa = None
+        self._stream = None
+        self._stop = threading.Event()
+        self._watchdog: threading.Thread | None = None
+        self._lock = threading.Lock()
+        self._last_packet_ts = 0.0
+        self._silence_sent = False
+        self.device_name = ""
+        self.sample_rate = 48000
+        self.channels = 2
+
+    @staticmethod
+    def _normalized_name(name: str) -> str:
+        return str(name).casefold().replace("[loopback]", "").strip()
+
+    def start(self) -> None:
+        module = _load_pyaudio()
+        if module is None:
+            raise LoopbackUnavailableError("PyAudioWPatch is not installed.")
+        pa = module.PyAudio()
+        try:
+            loopbacks = list(pa.get_loopback_device_info_generator())
+            if not loopbacks:
+                raise LoopbackUnavailableError("No WASAPI loopback device is currently available.")
+            dev = None
+            preferred = self._normalized_name(self._preferred_name)
+            if preferred:
+                dev = next((d for d in loopbacks if preferred == self._normalized_name(str(d.get("name", "")))), None)
+            if dev is None:
+                try:
+                    dev = dict(pa.get_default_wasapi_loopback())
+                except Exception:
+                    dev = dict(loopbacks[0])
+            if dev is None:
+                raise LoopbackUnavailableError("Could not resolve a WASAPI loopback endpoint.")
+
+            self.device_name = str(dev.get("name", ""))
+            self.sample_rate = int(round(float(dev.get("defaultSampleRate", 48000))))
+            self.channels = max(1, int(dev.get("maxInputChannels", 2)))
+
+            stream = None
+            is_float = True
+            try:
+                stream = pa.open(
+                    format=module.paFloat32,
+                    channels=self.channels,
+                    rate=self.sample_rate,
+                    input=True,
+                    input_device_index=int(dev["index"]),
+                    frames_per_buffer=self._frames_per_buffer,
+                    stream_callback=self._callback(True),
+                )
+            except OSError:
+                is_float = False
+                stream = pa.open(
+                    format=module.paInt16,
+                    channels=self.channels,
+                    rate=self.sample_rate,
+                    input=True,
+                    input_device_index=int(dev["index"]),
+                    frames_per_buffer=self._frames_per_buffer,
+                    stream_callback=self._callback(False),
+                )
+
+            self._pa = pa
+            self._stream = stream
+            self._stop.clear()
+            with self._lock:
+                self._last_packet_ts = time.monotonic()
+                self._silence_sent = False
+            stream.start_stream()
+            self._watchdog = threading.Thread(target=self._silence_watchdog_loop, name="harmonia-wasapi-watchdog", daemon=True)
+            self._watchdog.start()
+        except LoopbackUnavailableError:
+            try:
+                pa.terminate()
+            except Exception:
+                pass
+            raise
+        except Exception as exc:
+            try:
+                pa.terminate()
+            except Exception:
+                pass
+            raise LoopbackUnavailableError(f"Could not open WASAPI loopback '{self.device_name}': {exc}") from exc
+
+    def _callback(self, is_float: bool):
+        module = _load_pyaudio()
+        channels = self.channels
+        dtype = np.float32 if is_float else np.int16
+        bytes_per_frame = channels * np.dtype(dtype).itemsize
+
+        def callback(in_data, frame_count, time_info, status_flags):
+            if self._stop.is_set() or not in_data:
+                return (None, module.paContinue)
+            usable = (len(in_data) // bytes_per_frame) * bytes_per_frame
+            if usable <= 0:
+                return (None, module.paContinue)
+            pcm = np.frombuffer(in_data[:usable], dtype=dtype).reshape(-1, channels)
+            if not is_float:
+                pcm = pcm.astype(np.float32) / 32768.0
+            if channels == 1:
+                stereo = np.repeat(pcm, 2, axis=1)
+            elif channels == 2:
+                stereo = pcm
+            else:
+                stereo = pcm[:, :2]
+            with self._lock:
+                self._last_packet_ts = time.monotonic()
+                self._silence_sent = False
+            self._on_pcm(stereo.copy(), self.sample_rate)
+            return (None, module.paContinue)
+
+        return callback
+
+    def _silence_watchdog_loop(self) -> None:
+        zeros = np.zeros((self._frames_per_buffer, 2), dtype=np.float32)
+        poll_sec = max(0.03, self._silence_timeout_sec / 4.0)
+        while not self._stop.wait(poll_sec):
+            emit = False
+            with self._lock:
+                if time.monotonic() - self._last_packet_ts >= self._silence_timeout_sec and not self._silence_sent:
+                    self._silence_sent = True
+                    emit = True
+            if emit:
+                self._on_pcm(zeros.copy(), self.sample_rate)
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._watchdog is not None and self._watchdog.is_alive():
+            self._watchdog.join(timeout=1.0)
+        stream = self._stream
+        self._stream = None
+        if stream is not None:
+            try:
+                if stream.is_active():
+                    stream.stop_stream()
+            except Exception:
+                pass
+            try:
+                stream.close()
+            except Exception:
+                pass
+        pa = self._pa
+        self._pa = None
+        if pa is not None:
+            try:
+                pa.terminate()
+            except Exception:
+                pass
 
 
 class _GUID(ctypes.Structure):
@@ -185,10 +412,11 @@ class LoopbackEngine:
 
     @staticmethod
     def is_available() -> bool:
-        return HAS_LOOPBACK
+        return _loopback_available()
 
     def _ensure_pa_locked(self) -> Any:
-        if not HAS_LOOPBACK or pyaudio is None:
+        module = _load_pyaudio()
+        if module is None:
             return None
         if self._pa is None:
             self._pa = pyaudio.PyAudio()
@@ -201,9 +429,10 @@ class LoopbackEngine:
             except Exception:
                 pass
             self._pa = None
-        if not HAS_LOOPBACK or pyaudio is None:
+        module = _load_pyaudio()
+        if module is None:
             return None
-        self._pa = pyaudio.PyAudio()
+        self._pa = module.PyAudio()
         return self._pa
 
     def is_running(self) -> bool:
@@ -274,7 +503,7 @@ class LoopbackEngine:
             }
 
     def get_default_loopback_info(self) -> dict[str, Any] | None:
-        if not HAS_LOOPBACK or pyaudio is None:
+        if _load_pyaudio() is None:
             return None
         with self._lock:
             pa = self._ensure_pa_locked()
@@ -298,7 +527,7 @@ class LoopbackEngine:
     @staticmethod
     def _get_default_input_name_locked(pa: Any) -> str:
         """Return the Windows default WASAPI capture/microphone device name, or empty string."""
-        if pa is None or pyaudio is None:
+        if pa is None or _load_pyaudio() is None:
             return ""
         try:
             wasapi_info = pa.get_host_api_info_by_type(pyaudio.paWASAPI)
@@ -317,7 +546,7 @@ class LoopbackEngine:
         mode: str = "pinned_loopback",
         refresh_pa: bool = False,
     ) -> list[dict[str, Any]]:
-        if not HAS_LOOPBACK or pyaudio is None:
+        if _load_pyaudio() is None:
             return []
 
         devices: list[dict[str, Any]] = []
@@ -403,7 +632,7 @@ class LoopbackEngine:
         reason: str,
     ) -> tuple[bool, str]:
         pa = self._ensure_pa_locked()
-        if pa is None or pyaudio is None:
+        if pa is None or _load_pyaudio() is None:
             self._status = "PyAudioWPatch unavailable"
             self._error_reason = self._status
             return False, self._status
@@ -522,7 +751,7 @@ class LoopbackEngine:
         device_name: str,
     ) -> dict[str, Any] | None:
         pa = self._ensure_pa_locked()
-        if pa is None or pyaudio is None:
+        if pa is None or _load_pyaudio() is None:
             return None
 
         if mode == "default_loopback":
@@ -544,10 +773,18 @@ class LoopbackEngine:
 
         if mode == "pinned_loopback":
             loopbacks = list(pa.get_loopback_device_info_generator())
-            if device_name:
+            preferred = str(device_name).casefold().replace("[loopback]", "").strip()
+            if preferred:
                 for dev in loopbacks:
-                    if str(dev.get("name", "")) == device_name:
+                    name = str(dev.get("name", "")).casefold().replace("[loopback]", "").strip()
+                    if name == preferred:
                         return dict(dev)
+            try:
+                default_dev = dict(pa.get_default_wasapi_loopback())
+                if default_dev:
+                    return default_dev
+            except Exception:
+                pass
             return dict(loopbacks[0]) if loopbacks else None
 
         if mode in ("microphone", "line_in"):
@@ -589,7 +826,7 @@ class LoopbackEngine:
         reason: str = "Startup",
     ) -> tuple[bool, str]:
         """Start live capture for default_loopback, pinned_loopback, or line_in."""
-        if not HAS_LOOPBACK or pyaudio is None:
+        if _load_pyaudio() is None:
             with self._lock:
                 self._error_reason = "PyAudioWPatch is not installed"
                 self._status = f"Disconnected / Reconnecting: {self._error_reason}"
@@ -636,7 +873,7 @@ class LoopbackEngine:
 
         Never closes/reopens on silent gaps or slow callbacks.
         """
-        if mode == "local_player" or not HAS_LOOPBACK or pyaudio is None:
+        if mode == "local_player" or _load_pyaudio() is None:
             return False, self.status_text()
 
         needs_reopen = False
@@ -709,7 +946,7 @@ class LoopbackEngine:
 
         Uses its own temporary PyAudio handle so live capture streams stay undisturbed.
         """
-        if not HAS_LOOPBACK or pyaudio is None:
+        if _load_pyaudio() is None:
             return []
 
         results: list[dict[str, Any]] = []
