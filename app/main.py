@@ -312,7 +312,10 @@ def main(argv: list[str] | None = None) -> int:
         control_window.setWindowIcon(app_icon)
         simulator_window.setWindowIcon(app_icon)
 
+    output_window.set_control_window(control_window)
+
     def show_and_raise_console() -> None:
+        control_window.hide_output_window()
         control_window.showNormal()
         control_window.raise_()
         control_window.activateWindow()
@@ -339,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         act_bo.triggered.connect(control_window.toggle_blackout)
         act_reset = QAction("Reset Safe Output Window", tray_menu)
         act_reset.triggered.connect(control_window.reset_safe_output_window)
+        act_hide_output = QAction("Hide Output", tray_menu)
+        act_hide_output.triggered.connect(control_window.hide_output_window)
         act_wiz = QAction("Quick Setup Wizard...", tray_menu)
         act_wiz.triggered.connect(control_window.open_quick_setup_wizard)
         act_quit = QAction("Quit Harmonia", tray_menu)
@@ -346,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         tray_menu.addAction(act_show)
         tray_menu.addAction(act_bo)
         tray_menu.addAction(act_reset)
+        tray_menu.addAction(act_hide_output)
         tray_menu.addAction(act_wiz)
         tray_menu.addSeparator()
         tray_menu.addAction(act_quit)
@@ -360,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
 
     app.screenAdded.connect(control_window.on_screens_changed)
     app.screenRemoved.connect(control_window.on_screens_changed)
+    for screen in app.screens():
+        screen.geometryChanged.connect(control_window.on_screens_changed)
 
     output_window.show()
     control_window.show()

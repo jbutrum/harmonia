@@ -614,6 +614,7 @@ class AppState:
     stage_cycle_sec: int = 30  # 5..300 seconds per stage when Auto Cycle is ON
     overload_threshold: float = 0.72  # 0.35..0.98 threshold for Stage IV Amphisbaena
     click_through: bool = True
+    allow_fullscreen_overlay_on_control_screen: bool = False
     blackout_hides_bg: bool = False
     black_curtain: bool = False
     ui_label_style: str = "technical"  # "technical" | "bilingual" | "classical"
@@ -866,7 +867,10 @@ def clamp_state(state: AppState) -> AppState:
     state.stage_cycle_sec = max(5, min(300, int(state.stage_cycle_sec)))
     state.overload_threshold = max(0.35, min(0.98, float(state.overload_threshold)))
     state.show_emblem_watermark = bool(state.show_emblem_watermark)
-    state.click_through = bool(state.click_through)
+    state.click_through = _strict_bool(state.click_through, True)
+    state.allow_fullscreen_overlay_on_control_screen = _strict_bool(
+        state.allow_fullscreen_overlay_on_control_screen, False
+    )
     state.blackout_hides_bg = bool(state.blackout_hides_bg)
     state.black_curtain = bool(state.black_curtain)
     state.setup_completed = bool(state.setup_completed)

@@ -1773,6 +1773,9 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.chk_click_through = QCheckBox("Click-Through Overlay")
         self.chk_click_through.setToolTip("Passes mouse clicks straight through to windows behind the EQ")
         self.chk_click_through.toggled.connect(self._on_click_through_toggled)
+        self.chk_allow_fullscreen_overlay = QCheckBox("Allow fullscreen overlay over Control screen")
+        self.chk_allow_fullscreen_overlay.setToolTip("OFF: keep same-screen output behind Controls and non-blocking")
+        self.chk_allow_fullscreen_overlay.toggled.connect(self._on_allow_fullscreen_overlay_toggled)
         self.chk_blackout_bg = QCheckBox("Blackout kills to solid #000000")
         self.chk_blackout_bg.toggled.connect(self._on_blackout_bg_toggled)
         self.chk_align = QCheckBox("Alignment Grid overlay")
@@ -1786,10 +1789,11 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chk_grid.setHorizontalSpacing(14)
         chk_grid.setVerticalSpacing(4)
         chk_grid.addWidget(self.chk_click_through, 0, 0)
-        chk_grid.addWidget(self.chk_blackout_bg, 0, 1)
-        chk_grid.addWidget(self.chk_align, 1, 0)
-        chk_grid.addWidget(self.chk_black_curtain, 1, 1)
-        chk_grid.addWidget(self.chk_standby_emblem, 2, 0, 1, 2)
+        chk_grid.addWidget(self.chk_allow_fullscreen_overlay, 0, 1)
+        chk_grid.addWidget(self.chk_blackout_bg, 1, 0)
+        chk_grid.addWidget(self.chk_align, 1, 1)
+        chk_grid.addWidget(self.chk_black_curtain, 2, 0)
+        chk_grid.addWidget(self.chk_standby_emblem, 2, 1)
         layout.addLayout(chk_grid)
 
         bo_row = QHBoxLayout()
@@ -2242,6 +2246,9 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.sld_gamma.setValue(gam_i)
             self.lbl_gamma.setText(f"{self.state.led_gamma:.1f}")
             self.chk_click_through.setChecked(self.state.click_through)
+            self.chk_allow_fullscreen_overlay.setChecked(
+                bool(getattr(self.state, "allow_fullscreen_overlay_on_control_screen", False))
+            )
             self.chk_blackout_bg.setChecked(self.state.blackout_hides_bg)
             self._update_header_tagline()
             self.refresh_display_profiles()
@@ -3002,6 +3009,17 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.simulator_window.raise_()
         self.simulator_window.activateWindow()
 
+    def hide_output_window(self) -> None:
+        """Hide the external/LED output without hiding or lowering ControlWindow."""
+        try:
+            self.output_window.set_safe_preview_mode(False)
+            self.output_window.hide()
+        except Exception:
+            pass
+        if self.black_curtain_window is not None:
+            self.black_curtain_window.hide()
+        self._update_header_tagline()
+
     def reset_safe_output_window(self) -> None:
         """Rescue output back to a safe visible transparent window on the primary screen."""
         screen = QGuiApplication.primaryScreen()
@@ -3018,6 +3036,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.state.output_y = int(sy)
         self.state.output_w = max(128, int(sw))
         self.state.output_h = max(64, int(sh))
+        self.output_window.set_safe_preview_mode(True)
         self._update_output_monitor_anchor()
         self.output_window.apply_geometry(
             self.state.output_x, self.state.output_y, self.state.output_w, self.state.output_h
@@ -3044,6 +3063,18 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         if target is None:
             target = QGuiApplication.primaryScreen()
         if target is not None:
+            control_screen = None
+            try:
+                control_screen = self.screen()
+            except Exception:
+                control_screen = QGuiApplication.primaryScreen()
+            same_screen = control_screen is target
+            self.black_curtain_window.set_same_screen_safe(same_screen)
+            if same_screen:
+                self.black_curtain_window.hide()
+                self.output_window._configure_window_flags()
+                self.raise_()
+                return
             self.black_curtain_window.apply_monitor_geometry(target.geometry())
             self.black_curtain_window.show()
             self.output_window.raise_()
@@ -3067,25 +3098,47 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.state.output_rel_y = self.state.output_y - g.y()
 
     def on_screens_changed(self, _screen=None) -> None:
-        """Re-anchor output by saved monitor name + relative offset without wiping profiles."""
+        """Re-anchor output safely when displays are added or removed."""
         self.refresh_monitors()
         self.refresh_display_profiles()
+        try:
+            for screen in QGuiApplication.screens():
+                try:
+                    screen.geometryChanged.disconnect(self.on_screens_changed)
+                except (RuntimeError, TypeError):
+                    pass
+                screen.geometryChanged.connect(self.on_screens_changed)
+        except Exception:
+            pass
         want = self.state.output_monitor_name.strip()
+        matched = False
         if want:
             for scr in QGuiApplication.screens():
                 if scr.name() == want:
                     g = scr.geometry()
                     self.state.output_x = g.x() + int(self.state.output_rel_x)
                     self.state.output_y = g.y() + int(self.state.output_rel_y)
-                    self.output_window.apply_geometry(
-                        self.state.output_x,
-                        self.state.output_y,
-                        self.state.output_w,
-                        self.state.output_h,
-                    )
+                    matched = True
                     break
+        if not matched:
+            primary = QGuiApplication.primaryScreen()
+            if primary is not None:
+                x, y, w, h = self.output_window.safe_fallback_geometry(primary)
+                self.state.output_x = x
+                self.state.output_y = y
+                self.state.output_w = w
+                self.state.output_h = h
+                self.hide_output_window()
+        self.output_window.apply_geometry(
+            self.state.output_x,
+            self.state.output_y,
+            self.state.output_w,
+            self.state.output_h,
+        )
+        self.output_window.set_control_window(self)
         self._sync_black_curtain()
         self._sync_controls_from_state()
+        self._update_header_tagline()
 
     def _update_band_hint(self) -> None:
         if not hasattr(self, "lbl_band_hint"):
@@ -3327,6 +3380,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.chk_align.setChecked(checked)
         finally:
             self._updating_ui = False
+        self.output_window._configure_window_flags()
         self.output_window.update()
 
     def _on_bg_mode_changed(self, text: str) -> None:
@@ -3506,7 +3560,9 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
 
     def _update_header_tagline(self) -> None:
         ct = "CLICK-THROUGH ON" if self.state.click_through else "CLICK-THROUGH OFF"
-        self.lbl_hero_eyebrow.setText(f"OFFLINE  ·  {ct}  ·  dvLED READY")
+        same = bool(getattr(self.output_window, "_same_screen_as_control", False))
+        suffix = "  ·  SAME SCREEN — OUTPUT BEHIND CONTROLS" if same else "  ·  dvLED READY"
+        self.lbl_hero_eyebrow.setText(f"OFFLINE  ·  {ct}{suffix}")
 
     def confirm_and_quit(self) -> None:
         reply = QMessageBox.question(
@@ -3523,6 +3579,14 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
     def _on_click_through_toggled(self, checked: bool) -> None:
         if not self._updating_ui:
             self.output_window.set_click_through(checked)
+            self._update_header_tagline()
+
+    def _on_allow_fullscreen_overlay_toggled(self, checked: bool) -> None:
+        if not self._updating_ui:
+            self.state.allow_fullscreen_overlay_on_control_screen = isinstance(checked, bool) and checked
+            self.output_window.set_safe_preview_mode(False)
+            self.output_window._configure_window_flags()
+            self.output_window.update()
             self._update_header_tagline()
 
     def _on_blackout_bg_toggled(self, checked: bool) -> None:

@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPen,
+    QGuiApplication,
     QPolygonF,
     QTransform,
 )
@@ -356,23 +357,115 @@ class OutputWindow(QWidget):
 
         self.setWindowTitle("Harmonia Output")
         self.setMinimumSize(16, 16)
-        # Deliberately omit Qt.WindowType.Tool per dvLED capture discipline
-        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-        if state.click_through:
-            flags |= Qt.WindowType.WindowTransparentForInput
-        self.setWindowFlags(flags)
-
+        self._control_window = None
+        self._same_screen_as_control = False
+        self._safe_preview_mode = False
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         # Requires FramelessWindowHint on Windows; do NOT set WA_OpaquePaintEvent
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setCursor(Qt.CursorShape.BlankCursor)
+        self._configure_window_flags()
         self.apply_geometry(
             state.output_x, state.output_y, state.output_w, state.output_h
         )
+
+    def set_control_window(self, control_window: QWidget) -> None:
+        self._control_window = control_window
+        self._configure_window_flags()
+
+    @staticmethod
+    def safe_fallback_geometry(screen) -> tuple[int, int, int, int]:
+        if screen is None:
+            return (80, 80, 640, 360)
+        rect = screen.availableGeometry()
+        return (
+            rect.x() + 80,
+            rect.y() + 80,
+            min(640, max(128, rect.width() - 120)),
+            min(360, max(64, rect.height() - 120)),
+        )
+
+    def shares_control_screen(self) -> bool:
+        control_screen = None
+        if self._control_window is not None:
+            try:
+                control_screen = self._control_window.screen()
+            except Exception:
+                control_screen = None
+        if control_screen is None:
+            control_screen = QGuiApplication.primaryScreen()
+        cx, cy = self.x() + self.width() // 2, self.y() + self.height() // 2
+        target_screen = None
+        for screen in QGuiApplication.screens():
+            if screen.geometry().contains(cx, cy):
+                target_screen = screen
+                break
+        if target_screen is None:
+            target_screen = QGuiApplication.primaryScreen()
+        if control_screen is None or target_screen is None:
+            return False
+        if control_screen is target_screen:
+            return True
+        control_rect = control_screen.geometry()
+        output_rect = QRect(self.x(), self.y(), self.width(), self.height())
+        return control_rect.intersects(output_rect)
+
+    def set_safe_preview_mode(self, enabled: bool) -> None:
+        self._safe_preview_mode = bool(enabled)
+        self._configure_window_flags()
+
+    def _configure_window_flags(self) -> None:
+        if getattr(self, "_updating_window_flags", False):
+            return
+        self._updating_window_flags = True
+        was_visible = self.isVisible()
+        self._same_screen_as_control = bool(self._control_window is not None and self.shares_control_screen())
+        flags = Qt.WindowType.FramelessWindowHint
+        if not self._same_screen_as_control:
+            flags |= Qt.WindowType.WindowStaysOnTopHint
+        if self.state.click_through or self._same_screen_as_control:
+            flags |= Qt.WindowType.WindowTransparentForInput
+
+        self.setWindowFlags(flags)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+
+        if was_visible:
+            self.show()
+        if self._same_screen_as_control:
+            if (not bool(getattr(self.state, "allow_fullscreen_overlay_on_control_screen", False))
+                    and not self._safe_preview_mode):
+                self.hide()
+            try:
+                self.lower()
+                if self._control_window is not None:
+                    self._control_window.raise_()
+            except Exception:
+                pass
+        self._updating_window_flags = False
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        if not getattr(self, "_updating_window_flags", False):
+            self._configure_window_flags()
+        super().showEvent(event)
+        if self._same_screen_as_control:
+            try:
+                self.lower()
+                if self._control_window is not None:
+                    self._control_window.raise_()
+            except Exception:
+                pass
+
+    def moveEvent(self, event) -> None:  # type: ignore[override]
+        super().moveEvent(event)
+        if not getattr(self, "_updating_window_flags", False):
+            self._configure_window_flags()
 
     def apply_geometry(self, x: int, y: int, w: int, h: int) -> None:
         w = max(16, int(w))
         h = max(16, int(h))
         self.setGeometry(int(x), int(y), w, h)
+        self._configure_window_flags()
         self.update()
 
     def set_blackout(self, enabled: bool, instant: bool = False) -> None:
@@ -389,12 +482,15 @@ class OutputWindow(QWidget):
         self.state.click_through = enabled_b
         was_visible = self.isVisible()
         geo = self.geometry()
-        # Changing window flags hides the widget until show() is called again
-        self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enabled_b)
+        self._configure_window_flags()
         self.setGeometry(geo)
         if was_visible:
             self.show()
-            self.raise_()
+            if not self._same_screen_as_control:
+                self.raise_()
+            elif self._control_window is not None:
+                self.lower()
+                self._control_window.raise_()
 
     def invalidate_bg_cache(self) -> None:
         """Clear cached background image and slideshow list so edits or folder changes reload immediately."""
@@ -2807,7 +2903,8 @@ class OutputWindow(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
 
             border_w = 1 if h <= 80 else 2
-            painter.setPen(QPen(QColor(0, 255, 180, 255), float(border_w)))
+            border_color = QColor(255, 180, 40, 255) if getattr(self, "_same_screen_as_control", False) else QColor(0, 255, 180, 255)
+            painter.setPen(QPen(border_color, float(border_w)))
             inset = border_w // 2
             painter.drawRect(inset, inset, max(0, w - border_w), max(0, h - border_w))
 
@@ -2825,6 +2922,8 @@ class OutputWindow(QWidget):
             painter.fillRect(max(0, w - m), max(0, h - m), m, m, QColor(255, 255, 0, 255))   # BR: Yellow
 
             label = f"{w}x{h}" if w <= 320 else f"{w} x {h} @ ({self.x()}, {self.y()})"
+            if getattr(self, "_same_screen_as_control", False):
+                label = f"Same screen as controls · {label}"
             font_pt = 7 if h <= 48 else max(8, min(18, int(h * 0.22)))
             font = QFont("Consolas", font_pt)
             font.setBold(True)
@@ -2853,7 +2952,8 @@ class OutputWindow(QWidget):
             painter.drawLine(QPointF(0.0, h * frac), QPointF(float(w), h * frac))
 
         border_w = max(3.0, min(10.0, min_dim * 0.004))
-        painter.setPen(QPen(QColor(0, 255, 180, 255), border_w))
+        border_color = QColor(255, 180, 40, 255) if getattr(self, "_same_screen_as_control", False) else QColor(0, 255, 180, 255)
+        painter.setPen(QPen(border_color, border_w))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         half_b = border_w * 0.5
         painter.drawRect(QRectF(half_b, half_b, max(1.0, w - border_w), max(1.0, h - border_w)))
@@ -2875,6 +2975,8 @@ class OutputWindow(QWidget):
                 painter.drawLine(QPointF(x0, y0), QPointF(x0, y0 + dy))
 
         label = f"{w} x {h} @ ({self.x()}, {self.y()})"
+        if getattr(self, "_same_screen_as_control", False):
+            label = f"Same screen as controls · {label}"
         font_pt = max(11, min(48, int(min_dim * 0.036)))
         font = QFont("Consolas", font_pt)
         font.setBold(True)
@@ -2916,6 +3018,17 @@ class BlackCurtainWindow(QWidget):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(0, 0, 0, 255))
         painter.end()
+
+    def set_same_screen_safe(self, same_screen: bool) -> None:
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | (Qt.WindowType.WindowTransparentForInput)
+            | (Qt.WindowType.WindowStaysOnTopHint if not same_screen else Qt.WindowType.NoDropShadowWindowHint)
+        )
+        if same_screen:
+            self.hide()
+        else:
+            self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
 
     def apply_monitor_geometry(self, rect: QRect) -> None:
         self.setGeometry(rect)

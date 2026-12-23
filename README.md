@@ -6,7 +6,7 @@ Harmonia is an offline, portable Windows audio visualizer and local music player
 
 - 100% offline: no cloud APIs, metadata lookups, telemetry, or first-run downloads
 - Portable Windows release: unzip and run, with no Python install required
-- dvLED discipline: 1:1 physical pixel output, PassThrough DPI scaling, true black, click-through overlay, and a software master dimmer
+- dvLED discipline: 1:1 physical pixel output, PassThrough DPI scaling, true black, click-through overlay, same-screen safe stacking, and a software master dimmer
 - Live input: Windows WASAPI loopback, microphone, and Line-In/USB audio rigs
 - Built-In Library: searchable local/NAS collection, genre/artist/album facets, list/grid views, and a non-destructive queue
 - Studio lyrics: sidecar `.lrc` playback, Enhanced-LRC word timing, preview, alignment, offset, strict `Auto-Show When Present` (OFF default), and seven optional reactive text styles
