@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest
+Pillow
+pyinstaller
+# Optional dev-only fixture generator dependency; not imported by app/ or packaged in the release.
+# av

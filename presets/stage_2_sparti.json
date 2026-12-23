@@ -1,0 +1,42 @@
+{
+  "name": "Stage II: Five Sparti",
+  "display_name": "Stage II: Five Sparti",
+  "note": "Five gold architectural pillars with crimson spear-tip caps (1.5s hold).",
+  "mode": "Five Sparti",
+  "bar_shape": "Rect",
+  "palette": "Custom",
+  "color_low": "#B8901E",
+  "color_mid": "#D4AF37",
+  "color_high": "#F2D26B",
+  "color_peak": "#C83E3B",
+  "scale_mode": "frequency",
+  "min_hz": 35.0,
+  "max_hz": 14000.0,
+  "bands": 5,
+  "bar_gap": 1,
+  "gain_db": 6.0,
+  "floor_db": -60.0,
+  "tilt_db_oct": 3.0,
+  "attack": 0.82,
+  "decay": 0.22,
+  "dimmer": 1.0,
+  "eq_opacity": 1.0,
+  "symmetry": false,
+  "peak_effect": "slow_drift",
+  "peak_caps": true,
+  "flip_vertical": false,
+  "overload_threshold": 0.72,
+  "lyrics": {
+    "reactive": {
+      "style": "off",
+      "intensity_pct": 65,
+      "driver": "auto",
+      "max_scale": 1.10,
+      "max_shift_px": 6,
+      "decay": 0.18,
+      "deadzone": 0.03,
+      "hit_flash_enabled": false,
+      "auto_downgrade_low_res": true
+    }
+  }
+}

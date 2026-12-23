@@ -1,0 +1,86 @@
+{
+  "source_deck": "harmonia.pptx",
+  "path_base": "manifest directory",
+  "palette": {
+    "gold": "#D4AF37",
+    "crimson": "#C83E3B",
+    "emerald": "#2E8B57",
+    "slate": "#CBD5E1"
+  },
+  "dvled_floor": "#000000",
+  "padding_per_side": 0.12,
+  "assets": [
+    {
+      "stage_id": null,
+      "preset_id": null,
+      "dvled_black_path": "harmonia_emblem.png",
+      "ui_alpha_path": "harmonia_emblem_alpha.png",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "source_slide": 10,
+      "source_path": "raw_candidates/slide10_picture_7.png"
+    },
+    {
+      "stage_id": 1,
+      "preset_id": 1,
+      "dvled_black_path": "icon_stage_1_ismenia.png",
+      "ui_alpha_path": "icon_stage_1_ismenia_alpha.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source_slide": 21,
+      "source_path": "raw_candidates/slide21_picture_8.png"
+    },
+    {
+      "stage_id": 2,
+      "preset_id": 2,
+      "dvled_black_path": "icon_stage_2_sparti.png",
+      "ui_alpha_path": "icon_stage_2_sparti_alpha.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source_slide": 21,
+      "source_path": "raw_candidates/slide21_picture_12.png"
+    },
+    {
+      "stage_id": 3,
+      "preset_id": 3,
+      "dvled_black_path": "icon_stage_3_concord.png",
+      "ui_alpha_path": "icon_stage_3_concord_alpha.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source_slide": 21,
+      "source_path": "raw_candidates/slide21_picture_16.png"
+    },
+    {
+      "stage_id": 4,
+      "preset_id": 4,
+      "dvled_black_path": "icon_stage_4_amphisbaena.png",
+      "ui_alpha_path": "icon_stage_4_amphisbaena_alpha.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source_slide": 21,
+      "source_path": "raw_candidates/slide21_picture_20.png"
+    },
+    {
+      "stage_id": 5,
+      "preset_id": 5,
+      "dvled_black_path": "icon_stage_5_elysium.png",
+      "ui_alpha_path": "icon_stage_5_elysium_alpha.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "source_slide": 21,
+      "source_path": "raw_candidates/slide21_picture_24.png"
+    }
+  ]
+}

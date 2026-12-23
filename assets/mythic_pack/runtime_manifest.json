@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "path_base": "manifest directory",
+  "dvled_floor": "#000000",
+  "palette": {
+    "gold": "#D4AF37",
+    "crimson": "#C83E3B",
+    "emerald": "#2E8B57",
+    "slate": "#CBD5E1"
+  },
+  "ico_file": "harmonia.ico",
+  "assets": [
+    {
+      "key": "emblem",
+      "stage_id": null,
+      "source_slide": 10,
+      "ui_alpha_file": "harmonia_emblem_alpha.png",
+      "dvled_black_file": "harmonia_emblem.png",
+      "dimensions": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "key": "stage_1",
+      "stage_id": 1,
+      "source_slide": 21,
+      "ui_alpha_file": "icon_stage_1_ismenia_alpha.png",
+      "dvled_black_file": "icon_stage_1_ismenia.png",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "key": "stage_2",
+      "stage_id": 2,
+      "source_slide": 21,
+      "ui_alpha_file": "icon_stage_2_sparti_alpha.png",
+      "dvled_black_file": "icon_stage_2_sparti.png",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "key": "stage_3",
+      "stage_id": 3,
+      "source_slide": 21,
+      "ui_alpha_file": "icon_stage_3_concord_alpha.png",
+      "dvled_black_file": "icon_stage_3_concord.png",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "key": "stage_4",
+      "stage_id": 4,
+      "source_slide": 21,
+      "ui_alpha_file": "icon_stage_4_amphisbaena_alpha.png",
+      "dvled_black_file": "icon_stage_4_amphisbaena.png",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "key": "stage_5",
+      "stage_id": 5,
+      "source_slide": 21,
+      "ui_alpha_file": "icon_stage_5_elysium_alpha.png",
+      "dvled_black_file": "icon_stage_5_elysium.png",
+      "dimensions": [
+        512,
+        512
+      ]
+    }
+  ]
+}

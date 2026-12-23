@@ -1,0 +1,146 @@
+# Harmonia Third-Party Dependency Inventory
+
+Machine-generated from the built package. This is not legal clearance.
+
+## Python packages (.dist-info)
+
+| Package | Version | License metadata |
+|---|---|---|
+| cffi | 2.1.1 | MIT-0 |
+| miniaudio | 1.73 | MIT |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| PyAudioWPatch | 0.2.12.9 | Apache-2.0 license |
+| tinytag | 2.3.4 | [NOT SPECIFIED] |
+
+## Native DLL/PYD files packaged
+
+- `_asyncio.pyd`
+- `_bz2.pyd`
+- `_cffi_backend.cp315-win_amd64.pyd`
+- `_ctypes.pyd`
+- `_decimal.pyd`
+- `_elementtree.pyd`
+- `_hashlib.pyd`
+- `_lzma.pyd`
+- `_miniaudio.pyd`
+- `_multiprocessing.pyd`
+- `_overlapped.pyd`
+- `_portaudiowpatch.cp315-win_amd64.pyd`
+- `_queue.pyd`
+- `_socket.pyd`
+- `_sqlite3.pyd`
+- `_ssl.pyd`
+- `_uuid.pyd`
+- `_wmi.pyd`
+- `_zstd.pyd`
+- `libcrypto-3.dll`
+- `libffi-8.dll`
+- `libssl-3.dll`
+- `numpy.libs\libscipy_openblas64_-4e39871015dc1470c682dc512497ee22.dll`
+- `numpy.libs\msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll`
+- `numpy\_core\_multiarray_tests.cp315-win_amd64.pyd`
+- `numpy\_core\_multiarray_umath.cp315-win_amd64.pyd`
+- `numpy\fft\_pocketfft_umath.cp315-win_amd64.pyd`
+- `numpy\linalg\_umath_linalg.cp315-win_amd64.pyd`
+- `numpy\random\_bounded_integers.cp315-win_amd64.pyd`
+- `numpy\random\_common.cp315-win_amd64.pyd`
+- `numpy\random\_generator.cp315-win_amd64.pyd`
+- `numpy\random\_mt19937.cp315-win_amd64.pyd`
+- `numpy\random\_pcg64.cp315-win_amd64.pyd`
+- `numpy\random\_philox.cp315-win_amd64.pyd`
+- `numpy\random\_sfc64.cp315-win_amd64.pyd`
+- `numpy\random\bit_generator.cp315-win_amd64.pyd`
+- `numpy\random\mtrand.cp315-win_amd64.pyd`
+- `PIL\_avif.cp315-win_amd64.pyd`
+- `PIL\_imaging.cp315-win_amd64.pyd`
+- `PIL\_imagingcms.cp315-win_amd64.pyd`
+- `PIL\_imagingtk.cp315-win_amd64.pyd`
+- `PIL\_webp.cp315-win_amd64.pyd`
+- `pyexpat.pyd`
+- `PySide6\MSVCP140.dll`
+- `PySide6\MSVCP140_1.dll`
+- `PySide6\MSVCP140_2.dll`
+- `PySide6\opengl32sw.dll`
+- `PySide6\plugins\generic\qtuiotouchplugin.dll`
+- `PySide6\plugins\iconengines\qsvgicon.dll`
+- `PySide6\plugins\imageformats\qgif.dll`
+- `PySide6\plugins\imageformats\qicns.dll`
+- `PySide6\plugins\imageformats\qico.dll`
+- `PySide6\plugins\imageformats\qjpeg.dll`
+- `PySide6\plugins\imageformats\qpdf.dll`
+- `PySide6\plugins\imageformats\qsvg.dll`
+- `PySide6\plugins\imageformats\qtga.dll`
+- `PySide6\plugins\imageformats\qtiff.dll`
+- `PySide6\plugins\imageformats\qwbmp.dll`
+- `PySide6\plugins\imageformats\qwebp.dll`
+- `PySide6\plugins\networkinformation\qnetworklistmanager.dll`
+- `PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll`
+- `PySide6\plugins\platforms\qdirect2d.dll`
+- `PySide6\plugins\platforms\qminimal.dll`
+- `PySide6\plugins\platforms\qoffscreen.dll`
+- `PySide6\plugins\platforms\qwindows.dll`
+- `PySide6\plugins\styles\qmodernwindowsstyle.dll`
+- `PySide6\plugins\tls\qcertonlybackend.dll`
+- `PySide6\plugins\tls\qopensslbackend.dll`
+- `PySide6\plugins\tls\qschannelbackend.dll`
+- `PySide6\pyside6.abi3.dll`
+- `PySide6\Qt6Core.dll`
+- `PySide6\Qt6Gui.dll`
+- `PySide6\Qt6Network.dll`
+- `PySide6\Qt6OpenGL.dll`
+- `PySide6\Qt6Pdf.dll`
+- `PySide6\Qt6Qml.dll`
+- `PySide6\Qt6QmlMeta.dll`
+- `PySide6\Qt6QmlModels.dll`
+- `PySide6\Qt6QmlWorkerScript.dll`
+- `PySide6\Qt6Quick.dll`
+- `PySide6\Qt6Svg.dll`
+- `PySide6\Qt6VirtualKeyboard.dll`
+- `PySide6\Qt6Widgets.dll`
+- `PySide6\QtCore.pyd`
+- `PySide6\QtGui.pyd`
+- `PySide6\QtNetwork.pyd`
+- `PySide6\QtWidgets.pyd`
+- `PySide6\VCRUNTIME140.dll`
+- `PySide6\VCRUNTIME140_1.dll`
+- `python3.dll`
+- `python315.dll`
+- `select.pyd`
+- `shiboken6\MSVCP140.dll`
+- `shiboken6\Shiboken.pyd`
+- `shiboken6\shiboken6.abi3.dll`
+- `shiboken6\VCRUNTIME140.dll`
+- `shiboken6\VCRUNTIME140_1.dll`
+- `sqlite3.dll`
+- `unicodedata.pyd`
+- `VCRUNTIME140.dll`
+- `VCRUNTIME140_1.dll`
+
+## Qt/PySide6 notice
+- PySide6 and Qt runtime components may be subject to LGPLv3; retain Qt/PySide notices and ensure LGPL relinking/source information obligations are reviewed.
+
+## Forbidden codec scan
+- Verified no av, av.libs, avcodec*, avformat*, avutil*, swscale*, swresample*, x264*, x265*, ffmpegmediaplugin*, mutagen, or FFmpeg plugin binaries under the built package.
+
+## Harmonia artwork provenance
+
+The bundled PNG emblem/stage icons in `assets/mythic_pack/` and derived `harmonia.ico`
+were generated using Microsoft Copilot in PowerPoint and cropped/packaged for Harmonia.
+[OWNER CONFIRMED] No PowerPoint built-in stock icon library art was used in these 12
+Mythic PNG assets. This is not a guarantee that downstream use is free of every
+trademark or third-party-rights concern.
+
+[OWNER DECISION NEEDED] Confirm the final Microsoft/Copilot terms applicable to the
+exact generated imagery before commercial redistribution.
+
+[OWNER DECISION NEEDED] Choose Harmonia's own LICENSE or EULA.
+
+## Third-party notice pointers
+- PySide6/Qt: LGPLv3 â€” https://www.qt.io/licensing/open-source-lgpl
+- PyInstaller: GPL-2.0-with-exception â€” bootloader subject to PyInstaller license
+- NumPy: BSD-3-Clause
+- Pillow: HPND (PIL license / MIT-CMU variants)
+- miniaudio: MIT
+- tinytag: MIT
+- cffi: MIT
+- PyAudioWPatch: MIT

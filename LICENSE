@@ -1,0 +1,34 @@
+MIT License
+
+Copyright (c) 2026 Jeremiah Butrum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Harmonia Visual Assets (assets/mythic_pack/ and harmonia.ico)
+------------------------------------------------------------------------
+The bundled PNG emblem/stage icons in assets/mythic_pack/ (and the derived
+multi-size harmonia.ico) were generated using Microsoft Copilot in PowerPoint
+and cropped/packaged for Harmonia.
+
+To the extent these assets contain purely AI-generated imagery, no exclusive
+copyright is claimed over the raw generated pixels; the MIT License above
+applies to Harmonia's source code, documentation, and human-authored
+compilation/layout. Downstream users are responsible for verifying their
+intended use complies with applicable Microsoft terms and does not infringe
+third-party trademarks or rights.

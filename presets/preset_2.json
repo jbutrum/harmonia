@@ -1,0 +1,41 @@
+{
+  "name": "Smooth Ambient Waves",
+  "display_name": "Smooth Ambient Waves",
+  "note": "Elysium \u2014 calm flowing harmonic ribbons with no sharp peaks.",
+  "mode": "Frequency Waves",
+  "bar_shape": "Capsule",
+  "palette": "Ultra Violet",
+  "color_low": "#00E5FF",
+  "color_mid": "#7A5CFF",
+  "color_high": "#E0249A",
+  "color_peak": "#F2B94B",
+  "scale_mode": "frequency",
+  "min_hz": 35.0,
+  "max_hz": 14000.0,
+  "bands": 32,
+  "bar_gap": 1,
+  "gain_db": 6.0,
+  "floor_db": -60.0,
+  "tilt_db_oct": 3.0,
+  "attack": 0.68,
+  "decay": 0.18,
+  "dimmer": 1.0,
+  "eq_opacity": 1.0,
+  "bg_mode": "Black",
+  "symmetry": false,
+  "peak_caps": false,
+  "flip_vertical": false,
+  "lyrics": {
+    "reactive": {
+      "style": "off",
+      "intensity_pct": 65,
+      "driver": "auto",
+      "max_scale": 1.10,
+      "max_shift_px": 6,
+      "decay": 0.18,
+      "deadzone": 0.03,
+      "hit_flash_enabled": false,
+      "auto_downgrade_low_res": true
+    }
+  }
+}

@@ -1,0 +1,37 @@
+# Environment and build output
+.venv/
+build/
+dist/
+__pycache__/
+*.py[cod]
+*.zip
+*.log
+
+# Machine-specific runtime data
+config/settings.json
+config/library.db
+config/cover_cache/
+media/
+playlists/*.m3u*
+
+# Duplicates and private local assets
+presets/backup*/
+assets/mythic_pack/raw_candidates/
+extract_harmonia_assets.py
+extraction_log.json
+tools/*cache.db
+*.csv
+
+# Private workspace, deployment, and source documents
+.agents/
+.vscode/
+GEMINI.md
+harmonia.pptx
+~$*.pptx
+Deploy_To_J.bat
+Deploy*.bat
+
+# VB-CABLE driver files, not part of Harmonia
+/readme.txt
+pin_in.ico
+pin_out.ico

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harmonia — Quick Start Guide</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #141b27;
+    --border: #253042;
+    --text: #e8eef5;
+    --muted: #9aa8bc;
+    --cyan: #00e5ff;
+    --magenta: #e0249a;
+    --gold: #f2b94b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 28px 20px 44px; }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+  }
+  .eyebrow {
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: var(--cyan);
+    font-weight: 700;
+  }
+  h1 { margin: 6px 0 6px; font-size: 28px; letter-spacing: 1.5px; }
+  header p { margin: 0; color: var(--muted); font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    color: var(--cyan);
+  }
+  .card h3 { margin: 10px 0 4px; font-size: 14px; color: var(--gold); }
+  p, li { color: var(--text); font-size: 14px; }
+  ul, ol { margin: 6px 0 0; padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  .note { color: var(--muted); font-size: 13px; }
+  code, .key {
+    font-family: Consolas, monospace;
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 13px;
+    color: var(--cyan);
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13.5px;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  .safety { border-left: 4px solid var(--magenta); }
+  footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12.5px;
+    text-align: center;
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card { background: #fff; border: 1px solid #bbb; break-inside: avoid; }
+    .card h2 { color: #006677; }
+    .card h3 { color: #8a5a00; }
+    .eyebrow { color: #006677; }
+    p, li, td, th, .note, header p, footer { color: #222; }
+    code, .key { background: #f2f4f7; color: #111; border-color: #bbb; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OFFLINE &nbsp;/&nbsp; PORTABLE &nbsp;/&nbsp; NO INSTALL NEEDED</div>
+    <h1>HARMONIA — Quick Start Guide</h1>
+    <p>Live audio visualizer and portable music player for projectors, TVs, stages, classrooms, and custom LED walls.</p>
+  </header>
+
+  <section class="card">
+    <h2>1. Works in 60 Seconds</h2>
+    <ol>
+      <li>Copy the entire <code>Harmonia-Portable</code> folder onto any Windows 10/11 PC (or run directly from a USB stick).</li>
+      <li>Double-click <code>Start_Harmonia.bat</code> (or <code>Harmonia.exe</code>). This offline build needs no Python or internet connection.</li>
+      <li>Follow the <strong>3-Step Quick Setup Wizard</strong>: pick your <strong>Sound Source</strong>, pick your <strong>Display &amp; Shape</strong>, and choose a <strong>Starting Look</strong>.</li>
+    </ol>
+    <p class="note">Tip: You can re-open the wizard anytime using the <strong>Quick Setup</strong> button at the top of the console.</p>
+    <p>The shareable folder starts without personal settings or media. Harmonia creates settings from safe defaults on first run; the cover cache is kept in <code>config\cover_cache\</code>.</p>
+    <p>Use <strong>Skin</strong> in the console header to choose Daedalus, Midnight Violet, Ember, Ocean, or Graphite. The choice is saved with your settings and changes the control window only; it does not change the LED output or visualizer colors.</p>
+    <p>Click <strong>Faders</strong> in the header to open the visualizer controls as a separate mixer-style window. Scroll horizontally to reach all faders. Changes stay synchronized with the main controls and presets; the Bands fader is disabled in Chroma mode, and the LED dimmer retains its 5% minimum. Close the window and use <strong>Faders</strong> to reopen it.</p>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>2. Wiring Your Sound</h2>
+      <h3>Option A — Audio Already Playing on This PC</h3>
+      <p>Choose <strong>Existing Audio Playing on This PC</strong>. Harmonia listens to Spotify, YouTube, VLC, PowerPoint, or any app playing in Windows shared mode.</p>
+      <h3>Option B — Live Microphone (Room / Vocal)</h3>
+      <p>Choose <strong>Microphone (Live Room / Vocal)</strong> to react directly to a laptop, USB, or stage mic. Use <strong>Mic Boost</strong> (0–24 dB) for quiet rooms, keep <strong>Rumble Filter (80 Hz)</strong> on to cut AC hum/bumps, and click <strong>Calibrate Room</strong> during 1 second of silence to auto-set the noise gate. If no mic appears, check <em>Windows Settings → Privacy &amp; security → Microphone</em>.</p>
+      <h3>Option C — Mixer / DJ Rig / USB Interface</h3>
+      <p>Plug your mixer's <strong>Aux / Rec Out / Tape Out</strong> into the PC's blue <strong>Line-In</strong> port or a USB audio interface. Choose <strong>Line-In / Audio Rig</strong>.</p>
+      <h3>Option D — Local Music Files</h3>
+      <p>Drop MP3, FLAC, WAV, OGG, M4A, MP4, AAC, ADTS, or WMA files into the <code>media\</code> folder—or drag and drop straight onto the Now Playing bar or Library tab. M4A/MP4, AAC/ADTS, and WMA playback uses Windows Media Foundation (WMF), not bundled FFmpeg codecs.</p>
+      <p class="note">On Windows N editions, install Microsoft's <strong>Media Feature Pack</strong> (Settings → Apps → Optional features → Add an optional feature) and restart Windows if WMF playback codecs are unavailable. Opus is not supported by built-in local playback in this release: play it in an external player and choose <strong>Existing Audio Playing on This PC</strong>, or connect the player to <strong>Line-In / Audio Rig</strong>.</p>
+      <p class="note">Watch the meter: if you see <strong>"Input too loud"</strong>, lower your mixer output slightly. If <strong>"Very quiet"</strong>, raise Windows or mixer volume.</p>
+      <h3>Windows Audio Trap Checklist</h3>
+      <ul>
+        <li>Use a blue stereo Line-In or USB stereo interface for a mixer, DJ controller, or recorder. A laptop TRRS headphone jack is usually a mono, mic-level input rather than stereo Line-In.</li>
+        <li>Turn off Noise Suppression, Voice Clarity, and Audio Enhancements for the selected input/output.</li>
+        <li>Disable Exclusive Mode for the Harmonia capture device if another app owns it.</li>
+        <li>Tap speakers or mixer sends in parallel; never put Harmonia inline on the only output path.</li>
+        <li>Aim normal output peaks around <strong>-6 to -3 dBFS</strong>. Lower mixer or interface gain if the meter clips.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>3. Connecting Projectors, TVs &amp; LED Walls</h2>
+      <ul>
+        <li>Press <span class="key">Win</span> + <span class="key">P</span> and choose <strong>Extend</strong> (not Duplicate).</li>
+        <li>Set Windows display scaling on the output screen to <strong>100%</strong> for exact pixel alignment.</li>
+        <li>Click <strong>Show Alignment Guide</strong> to verify edges and corners before your show.</li>
+        <li>Enable <strong>Black Curtain</strong> (in Pro Mode) on dedicated TVs/projectors to hide wallpaper and taskbars behind the visualizer.</li>
+        <li>Use <strong>Simulate Size...</strong> to preview LED ribbon shapes (e.g., <code>128x64</code>, <code>512x64</code>, <code>1080x1920</code>) before hooking up hardware.</li>
+        <li>Personalize with <strong>16 built-in color palettes</strong> (plus Custom pickers), <strong>4 frequency range presets</strong> (<em>Full, Music, Bass, Vocal</em>), and <strong>9 peak/float effects</strong>.</li>
+        <li>Optional offline <strong>Desktop Clock</strong> (<em>OFF by default</em>): 5 styles — <em>Minimal Digital, Retro VFD 7-Seg, Clock + Date, Clock + Mini Spec, Analog Minimal</em> — including <strong>Auto (When Quiet)</strong> idle fade-in.</li>
+        <li><strong>Mythic 5-Stage Suite</strong> (<span class="key">Alt</span>+<span class="key">1</span>–<span class="key">5</span>, <span class="key">N</span> = Next): <em>Ismenia</em> (raw signal), <em>Five Sparti</em> (5 gold pillars + crimson spear tips), <em>Concord</em> (dual-decay mirrored tension), <em>Amphisbaena</em> (overload feedback ring &amp; sparks), and <em>Elysium</em> (twin luminous coils) with smooth crossfade and optional Auto Cycle.</li>
+        <li><strong>Background Modes:</strong> keep <em>Transparent</em> (click-through overlay) or true <em>Black (#000000)</em>, or pick optional <em>Slate (#0E1116)</em>, custom <em>Image</em> (built-in offline default or any PNG/JPG/WEBP/BMP), or <em>Chroma Green / Magenta</em>.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>4. Modes, Library &amp; Test Signals</h2>
+    <h3>Easy / Studio / Pro</h3>
+    <ul>
+      <li><strong>Easy Mode</strong> keeps the console compact for routine playback and quick look changes.</li>
+      <li><strong>Studio Mode</strong> opens lyric overlay, typography, alignment, preview, offset, and reactive-text controls.</li>
+      <li><strong>Pro Mode</strong> exposes the full engineer console: output geometry, color, EQ, backgrounds, clock, Mythic stages, and troubleshooting controls.</li>
+    </ul>
+    <h3>Built-In Library</h3>
+    <p>Open <strong>Library</strong> or press <span class="key">Alt</span>+<span class="key">L</span> (or <span class="key">Ctrl</span>+<span class="key">L</span>). The browser provides a collapsible sidebar, instant <span class="key">Ctrl</span>+<span class="key">F</span> search, Smart Views, a synchronized <strong>Has Lyrics (LRC)</strong> filter, folder selection, Genre / Artist / Album facets, sortable List mode, and a square Album Grid. Use <strong>Play</strong>, <strong>Play Next</strong>, or <strong>Add to Queue</strong> to build a setlist. Double-click a track to play it. Queue actions are available from the browser toolbar and track context menu.</p>
+    <h3>Built-In Test Tone / Sweep</h3>
+    <p>Open <strong>Quick Setup</strong> and use <strong>Play Test Sweep</strong>. It generates the selected test signal internally for display and gain checks; choose Full Sweep, Bass Pulse + Sweep, 50 Hz Sub-Bass, or 1 kHz Reference in Pro controls.</p>
+  </section>
+
+  <section class="card">
+    <h2>5. Troubleshooting: "Visuals Aren't Moving"</h2>
+    <ul>
+      <li>Click <strong>Test Visuals</strong> (or <strong>Test Signal</strong>) first: if bars move smoothly, your display is working and the issue is audio routing.</li>
+      <li>In Quick Setup Step 1, click <strong>Scan Active Outputs</strong> to see which Windows output actually has live sound moving.</li>
+      <li>Raise Windows volume on the playback device to <strong>75–100%</strong> and control room loudness from your speakers/amp.</li>
+      <li>Disable <strong>WASAPI Exclusive Mode</strong> inside DJ/DAW apps if Windows loopback receives silence.</li>
+      <li>Remember: quiet pauses show <em>"Connected — waiting for audio to play"</em> normally and bars decay gently to black.</li>
+    </ul>
+  </section>
+
+  <section class="card safety">
+    <h2>6. Studio Mode &amp; Offline .lrc Lyrics</h2>
+    <ul>
+      <li><strong>OFF by default:</strong> Unexpected text never appears on a school or venue wall. Switch to <strong>Studio</strong> mode in the top bar whenever you want synced lyrics.</li>
+      <li><strong>100% offline:</strong> Use <code>UTF-8-SIG</code>, <code>UTF-8</code>, CP1252, or Latin-1 text. Put a same-folder, same-stem file beside the audio, such as <code>SongName.lrc</code> for <code>SongName.mp3</code>. Name matching is case-insensitive. You may also click <strong>Load .lrc...</strong>, drag a lyric file into Studio Mode, or use <code>[offset:±milliseconds]</code> / the offset nudge control.</li>
+      <li><strong>Built-In Library playback required:</strong> Live system audio (loopback) and Line-In don't include track timestamps, so lyric output hides cleanly in live-audio modes.</li>
+      <li><strong>Frame before doors open:</strong> Click <strong>Preview Sample Lyrics</strong> to dial in fonts, outlines, backing pills, 9-point anchors, rotation, and drag-to-offset placement with no audio loaded.</li>
+      <li><strong>Auto-Show When Present:</strong> OFF by default. In Built-In Library playback, enable this beside <strong>Enable Lyrics</strong> to show a timed LRC automatically for tracks that have one and hide it when no timed lyrics exist. Switching to Line-In, microphone, or system loopback hides lyrics immediately.</li>
+      <li><strong>Reactive text:</strong> The default is <strong>Off</strong>. Optional styles are Bass Breath, Vocal Halo, EQ Inside Text, Backing Pill EQ, Karaoke Sweep, Tracking Breathe, and Transient Split. Hit flashes are off by default. On short output surfaces below <code>180 px</code>, low-resolution styles automatically simplify to Backing Pill EQ.</li>
+      <li><strong>Pre-fetch tool:</strong> <em>LRCGET</em> is an external, optional user tool. Harmonia never downloads or pre-fetches lyrics itself. Review and verify the external file for rights and content before use.</li>
+      <li><strong>Offline build:</strong> The portable release excludes PyAV and FFmpeg binaries. Local playback supports MP3, FLAC, WAV, OGG, WMF-backed M4A/MP4, AAC/ADTS, and WMA; Windows N editions may need the Media Feature Pack. For Opus, use an external player through Windows loopback or Line-In. Default lyric parsing uses pure Python + MIT-licensed <code>tinytag</code>; optional GPL <code>mutagen</code> is not bundled.</li>
+    </ul>
+  </section>
+
+  <section class="card safety">
+    <h2>7. School &amp; Public Venue Safety</h2>
+    <ul>
+      <li><strong>No automatic strobing:</strong> All 4 starter looks are photosensitivity-friendly with zero auto-flashing. The manual <strong>Flash</strong> button is only inside Pro Mode.</li>
+      <li><strong>Lost behind a fullscreen window?</strong> Press <span class="key">Ctrl</span> + <span class="key">Shift</span> + <span class="key">H</span> anywhere in Windows—or right-click the Harmonia tray icon—to bring back the console.</li>
+      <li>Click <strong>Reset Safe Window</strong> anytime to return the output canvas to a small floating window (<code>640x360 @ 80,80</code>).</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>8. Keyboard Shortcuts</h2>
+    <table>
+      <thead>
+        <tr><th>Shortcut</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="key">Ctrl</span>+<span class="key">Shift</span>+<span class="key">H</span></td><td>Global rescue: bring Console Window to the front from anywhere</td></tr>
+        <tr><td><span class="key">Ctrl</span>+<span class="key">Shift</span>+<span class="key">B</span></td><td>Global Emergency Blackout (instant Hard Cut E-Stop) from anywhere</td></tr>
+        <tr><td><span class="key">Space</span></td><td>Toggle Blackout (defaults to smooth <strong>Fade Out</strong>; switchable to <strong>Hard Cut</strong>)</td></tr>
+        <tr><td><span class="key">F</span></td><td>Freeze / unfreeze visuals</td></tr>
+        <tr><td><span class="key">T</span></td><td>Toggle Transparent ↔ Solid Black background</td></tr>
+        <tr><td><span class="key">1</span> – <span class="key">4</span></td><td>Recall Mood / Preset slots 1–4</td></tr>
+        <tr><td><span class="key">Alt</span>+<span class="key">1</span> – <span class="key">5</span></td><td>Activate Mythic Stages I–V (<em>Ismenia → Elysium</em>)</td></tr>
+        <tr><td><span class="key">N</span></td><td>Advance to next Mythic Stage (with smooth crossfade)</td></tr>
+        <tr><td><span class="key">P</span></td><td>Play / Pause local music player</td></tr>
+        <tr><td><span class="key">←</span> / <span class="key">→</span></td><td>Previous / Next track (<span class="key">Shift</span> + arrows seeks ±10s)</td></tr>
+        <tr><td><span class="key">S</span></td><td>Manual Flash pulse (live performance trigger)</td></tr>
+        <tr><td><span class="key">Alt</span>+<span class="key">L</span> / <span class="key">Ctrl</span>+<span class="key">L</span></td><td>Open or focus the Built-In Library browser</td></tr>
+        <tr><td><span class="key">Ctrl</span>+<span class="key">F</span></td><td>Library window: focus and select Search</td></tr>
+        <tr><td><span class="key">Enter</span></td><td>Library table/grid: play the selected track or album</td></tr>
+        <tr><td><span class="key">Alt</span>+<span class="key">Enter</span> / <span class="key">Shift</span>+<span class="key">Q</span></td><td>Library table/grid: enqueue selection without interrupting playback</td></tr>
+        <tr><td><span class="key">Esc</span></td><td>Close an active dialog; dialogs control their own close behavior</td></tr>
+        <tr><td><span class="key">Ctrl</span>+<span class="key">Q</span></td><td>Quit Harmonia after confirmation</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>9. Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Problem</th><th>Check</th></tr></thead>
+      <tbody>
+        <tr><td>No bars moving</td><td>Use Test Sweep, verify the selected source and output, raise Windows playback volume, and disable exclusive mode/noise suppression.</td></tr>
+        <tr><td>Audio clipped or flat</td><td>Lower mixer/interface output, aim peaks at -6 to -3 dBFS, disable Windows audio enhancements, and check the output meters.</td></tr>
+        <tr><td>Window lost behind fullscreen output</td><td>Press <span class="key">Ctrl</span>+<span class="key">Shift</span>+<span class="key">H</span> or use the tray <strong>Show Console</strong> action. Use <strong>Reset Safe Window</strong> if needed.</td></tr>
+        <tr><td>M4A/AAC won't open on Windows N</td><td>Install the Microsoft Media Feature Pack and restart Windows. M4A/MP4, AAC/ADTS, and WMA require WMF codecs.</td></tr>
+        <tr><td>Lyrics out of sync</td><td>Nudge the Studio offset in small steps; verify the <code>[offset:</code> tag, audio stem, and matching sidecar filename.</td></tr>
+        <tr><td>Late seek pause on AAC/ADTS/WMA</td><td>Long AAC/ADTS/WMA files may briefly take longer to seek late in the track because the reset-and-advance fallback verifies output from 0:00 up to the target; M4A/MP4 use direct WMF positioning.</td></tr>
+        <tr><td>Output shifted after turning off LED processor</td><td>Set the display to Extended + 100% scaling, pin the monitor name, and use <strong>Show Alignment Guide</strong> or <strong>Simulate Size...</strong> to recapture geometry.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    Harmonia — 100% offline, zero registry writes, zero telemetry. Everything stays inside this folder.
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+PySide6
+numpy
+miniaudio
+PyAudioWPatch
+tinytag>=2.3.3
