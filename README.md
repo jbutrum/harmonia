@@ -13,13 +13,16 @@ Harmonia is an offline, portable Windows audio visualizer and local music player
 - Easy, Studio, and Pro experience modes
 - Vertical/portable mixer-style controls, presets, Mythic 5-stage visuals, transparent or solid output backgrounds
 
-> Add your own sanitized screenshots here:
->
-> ![Easy Mode placeholder](docs/screenshots/easy-mode.png)
-> ![Library Browser placeholder](docs/screenshots/library-browser.png)
-> ![Studio Lyrics placeholder](docs/screenshots/studio-lyrics.png)
+## Screenshots
 
-The screenshot files are optional and may be added before a public release. Never include private library names, personal playlists, or copyrighted lyrics.
+![Harmonia 1080p visualizer output with audio-reactive lyrics](docs/screenshots/01-output-reactive-lyrics.png)
+
+| Studio Mode Controls | Library Browser (`Alt+L` / `Ctrl+L`) |
+| --- | --- |
+| ![Studio Mode reactive lyrics controls](docs/screenshots/02-studio-mode.png) | ![Harmonia Library browser with sidebar and Genre, Artist, Album facets](docs/screenshots/03-library-facets.png) |
+| ![Library Album Grid view](docs/screenshots/04-library-album-grid.png) | ![Transparent overlay over neutral backdrop](docs/screenshots/06-transparent-overlay.png) |
+
+![Wide 1920x128 ribbon layout with Backing Pill EQ](docs/screenshots/05-wide-ribbon-banner.png)
 
 ## Download
 
