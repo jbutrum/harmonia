@@ -5,7 +5,7 @@ Harmonia is an offline, portable Windows audio visualizer and local music player
 ## Highlights
 
 - 100% offline: no cloud APIs, metadata lookups, telemetry, or first-run downloads
-- Portable Windows release: unzip and run, with no Python install required
+- Portable Windows app that runs from a folder or USB drive
 - dvLED discipline: 1:1 physical pixel output, PassThrough DPI scaling, true black, click-through overlay, same-screen safe stacking, and a software master dimmer
 - Live input: native PyAudioWPatch WASAPI loopback for speakers, headphones, and optical S/PDIF output, plus microphone and Line-In/USB rigs (no VB-CABLE required)
 - Built-In Library: searchable local/NAS collection, genre/artist/album facets, list/grid views, and a non-destructive queue
@@ -23,21 +23,6 @@ Harmonia is an offline, portable Windows audio visualizer and local music player
 | ![Library Album Grid view](docs/screenshots/04-library-album-grid.png) | ![Transparent overlay over neutral backdrop](docs/screenshots/06-transparent-overlay.png) |
 
 ![Wide 1920x128 ribbon layout with Backing Pill EQ](docs/screenshots/05-wide-ribbon-banner.png)
-
-## Download
-
-Download **Harmonia-Portable.zip** from the repository's GitHub Releases page. The ZIP contains a Windows onedir application and the user-editable portable folders.
-
-1. Unzip to a local folder or USB drive.
-2. Run `Start_Harmonia.bat` or `Harmonia.exe`.
-3. Complete the Quick Setup Wizard.
-4. Keep `config/`, `presets/`, `playlists/`, and `media/` beside the executable.
-
-Verify the release archive SHA-256 against the digest published with the GitHub Release:
-
-```powershell
-Get-FileHash .\Harmonia-Portable.zip -Algorithm SHA256
-```
 
 ## Library and keyboard controls
 
