@@ -7,6 +7,7 @@ import math
 import random
 from pathlib import Path
 import time
+from typing import Callable
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
@@ -29,6 +30,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -38,6 +40,8 @@ from app.assets import MythicAssetLoader, get_asset_loader
 from app.lyrics import LyricSnapshot
 from app.palettes import sample_custom_gradient, sample_custom_stops, sample_hex_color, sample_palette
 from app.state import AppState, list_bg_slideshow_images, resolve_bg_image_path
+from visualizers.analyzer import AudioFrame, AudioFrameAnalyzer
+from visualizers.presets import get_preset
 
 
 SIMULATOR_PRESETS: tuple[tuple[str, int, int], ...] = (
@@ -322,6 +326,8 @@ class OutputWindow(QWidget):
         self._smooth_waveform = np.zeros(256, dtype=np.float32)
         self._phase = 0.0
         self._last_phase_t = time.monotonic()
+        self._frame_analyzer = AudioFrameAnalyzer()
+        self._audio_frame: AudioFrame | None = None
 
         # Preallocated spark particle pool for Stage IV Amphisbaena (x, y, vx, vy, life)
         self._sparks = np.zeros((64, 5), dtype=np.float32)
@@ -414,12 +420,38 @@ class OutputWindow(QWidget):
         self._safe_preview_mode = bool(enabled)
         self._configure_window_flags()
 
+    def _is_large_opaque_on_control_screen(self) -> bool:
+        """True only when an opaque OutputWindow covers >= 80% of ControlWindow's screen."""
+        if not self._same_screen_as_control:
+            return False
+        if self.state.bg_mode == "Transparent" or self.state.click_through:
+            return False
+        screen = None
+        if self._control_window is not None:
+            try:
+                screen = self._control_window.screen()
+            except Exception:
+                screen = None
+        if screen is None:
+            screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return False
+        sg = screen.geometry()
+        if sg.width() <= 0 or sg.height() <= 0:
+            return False
+        return (self.width() * self.height()) >= 0.80 * (sg.width() * sg.height())
+
     def _configure_window_flags(self) -> None:
         if getattr(self, "_updating_window_flags", False):
             return
         self._updating_window_flags = True
         was_visible = self.isVisible()
         self._same_screen_as_control = bool(self._control_window is not None and self.shares_control_screen())
+        block_fullscreen = (
+            self._is_large_opaque_on_control_screen()
+            and not bool(getattr(self.state, "allow_fullscreen_overlay_on_control_screen", False))
+            and not self._safe_preview_mode
+        )
         flags = Qt.WindowType.FramelessWindowHint
         if not self._same_screen_as_control:
             flags |= Qt.WindowType.WindowStaysOnTopHint
@@ -430,31 +462,24 @@ class OutputWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
 
-        if was_visible:
-            self.show()
-        if self._same_screen_as_control:
-            if (not bool(getattr(self.state, "allow_fullscreen_overlay_on_control_screen", False))
-                    and not self._safe_preview_mode):
-                self.hide()
+        if block_fullscreen:
+            self.hide()
             try:
                 self.lower()
                 if self._control_window is not None:
                     self._control_window.raise_()
             except Exception:
                 pass
+        elif was_visible or self._control_window is not None:
+            self.show()
+            if not self._same_screen_as_control:
+                self.raise_()
         self._updating_window_flags = False
 
     def showEvent(self, event) -> None:  # type: ignore[override]
         if not getattr(self, "_updating_window_flags", False):
             self._configure_window_flags()
         super().showEvent(event)
-        if self._same_screen_as_control:
-            try:
-                self.lower()
-                if self._control_window is not None:
-                    self._control_window.raise_()
-            except Exception:
-                pass
 
     def moveEvent(self, event) -> None:  # type: ignore[override]
         super().moveEvent(event)
@@ -484,13 +509,9 @@ class OutputWindow(QWidget):
         geo = self.geometry()
         self._configure_window_flags()
         self.setGeometry(geo)
-        if was_visible:
+        if was_visible and not self._is_large_opaque_on_control_screen():
             self.show()
-            if not self._same_screen_as_control:
-                self.raise_()
-            elif self._control_window is not None:
-                self.lower()
-                self._control_window.raise_()
+            self.raise_()
 
     def invalidate_bg_cache(self) -> None:
         """Clear cached background image and slideshow list so edits or folder changes reload immediately."""
@@ -687,6 +708,21 @@ class OutputWindow(QWidget):
         self._waveform = waveform
         self._raw_waveform = raw_waveform if raw_waveform is not None else waveform
         self._smooth_waveform = smooth_waveform if smooth_waveform is not None else waveform
+        self._audio_frame = self._frame_analyzer.build_frame(
+            levels,
+            peaks,
+            self._waveform,
+            bass_energy=self._bass,
+            band_energies=self._band_energies,
+            beat_pulse=self._beat_pulse,
+            overload_energy=self._overload_energy,
+            raw_waveform=self._raw_waveform,
+            smooth_waveform=self._smooth_waveform,
+            phase=self._phase,
+            dt=dt,
+            audio_active=self._audio_active,
+            freeze=bool(self.state.freeze),
+        )
 
         reactive = self.state.lyrics.reactive
         bands = tuple(max(0.0, min(1.0, float(v))) for v in self._band_energies)
@@ -962,8 +998,51 @@ class OutputWindow(QWidget):
                     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                     self._render_elysium(painter, float(rw), float(rh), self._smooth_waveform)
                 else:
-                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, shaped_aa)
-                    self._render_bars(painter, rw, rh, levels, peaks, peak_alpha=p_alpha, peak_trails=p_trails)
+                    preset = get_preset(mode)
+                    if preset is not None:
+                        frame = self._audio_frame
+                        if frame is None:
+                            frame = self._frame_analyzer.build_frame(
+                                levels,
+                                peaks,
+                                self._waveform,
+                                bass_energy=self._bass,
+                                band_energies=self._band_energies,
+                                beat_pulse=self._beat_pulse,
+                                overload_energy=self._overload_energy,
+                                raw_waveform=self._raw_waveform,
+                                smooth_waveform=self._smooth_waveform,
+                                phase=self._phase,
+                                dt=1.0 / 60.0,
+                                audio_active=self._audio_active,
+                                freeze=True,
+                            )
+                        elif s.symmetry and levels.size > 2:
+                            frame = AudioFrame(
+                                spectrum=levels,
+                                peaks=peaks,
+                                waveform=frame.waveform,
+                                raw_waveform=frame.raw_waveform,
+                                smooth_waveform=frame.smooth_waveform,
+                                bands=frame.bands,
+                                beat=frame.beat,
+                                overload=frame.overload,
+                                spectrogram_ring=frame.spectrogram_ring,
+                                phase=frame.phase,
+                                dt=frame.dt,
+                                audio_active=frame.audio_active,
+                            )
+                        preset.render(
+                            painter,
+                            frame,
+                            float(rw),
+                            float(rh),
+                            lambda t, alpha_mult=1.0: self._color_at(t, alpha_mult=alpha_mult),
+                            state=s,
+                        )
+                    else:
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing, shaped_aa)
+                        self._render_bars(painter, rw, rh, levels, peaks, peak_alpha=p_alpha, peak_trails=p_trails)
 
                 if did_xform:
                     painter.restore()
@@ -3090,9 +3169,15 @@ class _SimulatorCanvasWidget(QWidget):
 class SimulatorWindow(QWidget):
     """Floating resizable window to preview any virtual LED/TV resolution before wiring hardware."""
 
-    def __init__(self, output_window: OutputWindow, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        output_window: OutputWindow,
+        parent: QWidget | None = None,
+        on_apply_size: Callable[[int, int], None] | None = None,
+    ) -> None:
         super().__init__(None)
         self._output = output_window
+        self._on_apply_size_cb = on_apply_size
         self._syncing = False
         self._last_refresh_t = 0.0
         self.setWindowTitle("Harmonia — Resolution Simulator")
@@ -3135,6 +3220,11 @@ class SimulatorWindow(QWidget):
         self.chk_grid.toggled.connect(self._on_toggle_grid)
         bar.addWidget(self.chk_grid)
 
+        self.btn_apply = QPushButton("Apply to Output")
+        self.btn_apply.setToolTip("Apply this simulated W × H to the live OutputWindow")
+        self.btn_apply.clicked.connect(self._on_apply_clicked)
+        bar.addWidget(self.btn_apply)
+
         bar.addStretch(1)
         self.lbl_info = QLabel("")
         self.lbl_info.setStyleSheet("color: #9AA8BC; font-family: Consolas;")
@@ -3144,6 +3234,15 @@ class SimulatorWindow(QWidget):
         self.canvas = _SimulatorCanvasWidget(output_window)
         root.addWidget(self.canvas, 1)
         self._update_info()
+
+    def _on_apply_clicked(self) -> None:
+        pw = int(self.spn_w.value())
+        ph = int(self.spn_h.value())
+        self._output.state.output_w = pw
+        self._output.state.output_h = ph
+        self._output.apply_geometry(self._output.state.output_x, self._output.state.output_y, pw, ph)
+        if self._on_apply_size_cb is not None:
+            self._on_apply_size_cb(pw, ph)
 
     def _on_preset_changed(self, idx: int) -> None:
         data = self.cmb_preset.itemData(idx)

@@ -12,6 +12,7 @@ from typing import Any
 from app.ontology import STARTER_PRESET_META, UI_LABEL_STYLES
 from app.palettes import PALETTE_NAMES, normalize_hex, resolve_palette_key
 from app.ui_skins import DEFAULT_UI_SKIN, UI_SKIN_NAMES
+from visualizers.presets import preset_names
 
 VISUAL_MODES: list[str] = [
     "Bars",
@@ -32,6 +33,9 @@ VISUAL_MODES: list[str] = [
     "Amphisbaena",
     "Elysium",
 ]
+for _p_name in preset_names():
+    if _p_name not in VISUAL_MODES:
+        VISUAL_MODES.append(_p_name)
 
 BAR_SHAPES: list[str] = [
     "Rect",

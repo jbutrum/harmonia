@@ -177,6 +177,8 @@ from app.ui.widgets import (
     PosterArtCanvas,
     PresetCardWidget,
 )
+from backends.mpv_backend import MpvBackend, is_web_url
+from visualizers.presets import PRESET_CATEGORIES
 
 
 class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
@@ -253,6 +255,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self._preview_sample_lyrics: bool = False
         self._classic_browser: Any = None
         self._cover_art_cache: dict[str, Any] = {}
+        self.video_backend = MpvBackend(app_root=app_root)
+        self._active_playback_backend: str = "local"
 
         self._seeking: bool = False
         self._updating_ui: bool = False
@@ -694,6 +698,11 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.lbl_audio_status.setObjectName("statusBadge")
         self.lbl_audio_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
+        self.btn_stream_url = QPushButton("Stream URL...")
+        self.btn_stream_url.setObjectName("compactBtn")
+        self.btn_stream_url.setToolTip("Play a YouTube/web URL or video via mpv (or press Ctrl+V anytime)")
+        self.btn_stream_url.clicked.connect(self._on_open_stream_url_dialog)
+
         self.btn_audio_expand = QPushButton("Audio Setup ▾" if not self._audio_expanded else "Audio Setup ▴")
         self.btn_audio_expand.setObjectName("compactBtn")
         self.btn_audio_expand.setCheckable(True)
@@ -704,6 +713,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         aud_line.addWidget(self.signal_meter)
         aud_line.addWidget(self.lbl_meter_db)
         aud_line.addWidget(self.lbl_audio_status, 1)
+        aud_line.addWidget(self.btn_stream_url)
         aud_line.addWidget(self.btn_audio_expand)
         ctrl_col.addLayout(aud_line)
 
@@ -727,6 +737,13 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.btn_align.setToolTip("Toggle pixel alignment guide on the output wall")
         self.btn_align.toggled.connect(self._on_align_toggled)
 
+        self.btn_redeploy_output = QPushButton("Redeploy Output")
+        self.btn_redeploy_output.setObjectName("compactBtn")
+        self.btn_redeploy_output.setToolTip(
+            "Re-open and raise the visualizer output window at its saved (X, Y, W, H) without resetting calibration or Blackout"
+        )
+        self.btn_redeploy_output.clicked.connect(self.redeploy_output_window)
+
         self.btn_test_signal = QPushButton("Test")
         self.btn_test_signal.setObjectName("testBtn")
         self.btn_test_signal.setCheckable(True)
@@ -740,6 +757,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         fx_row.addWidget(self.btn_blackout)
         fx_row.addWidget(self.btn_freeze)
         fx_row.addWidget(self.btn_align)
+        fx_row.addWidget(self.btn_redeploy_output)
         fx_row.addWidget(self.btn_test_signal)
         fx_row.addWidget(self.cmb_test_mode)
         ctrl_col.addLayout(fx_row)
@@ -863,6 +881,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.lbl_diag.setVisible(False)
         src_vbox.addWidget(self.lbl_diag)
         src_group.setVisible(self._audio_expanded)
+        self._root_layout = root
+        self._src_root_index = root.count()
         root.addWidget(src_group)
 
         # Experience mode stack: Page 0 = Easy Mode, Page 1 = Studio Mode, Page 2 = Pro Mode
@@ -901,8 +921,12 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.btn_lib_drawer.setToolTip("Toggle Music Library tab")
         self.np_btn_browser = QPushButton("Browser")
         self.np_btn_browser.setToolTip("Open Classic Library Browser (Genre / Artist / Album / Cover Art)")
+        self.btn_np_mpv_mode = QPushButton("Video")
+        self.btn_np_mpv_mode.setCheckable(True)
+        self.btn_np_mpv_mode.setToolTip("Toggle mpv mode: Video (borderless behind overlay) vs Audio Only (--no-video)")
+        self.btn_np_mpv_mode.setVisible(False)
 
-        for b in (self.btn_prev, self.btn_play, self.btn_stop, self.btn_next, self.btn_shuffle, self.btn_repeat, self.btn_lib_drawer, self.np_btn_browser):
+        for b in (self.btn_prev, self.btn_play, self.btn_stop, self.btn_next, self.btn_shuffle, self.btn_repeat, self.btn_lib_drawer, self.np_btn_browser, self.btn_np_mpv_mode):
             b.setObjectName("compactBtn")
 
         self.btn_prev.clicked.connect(self.prev_track)
@@ -913,9 +937,10 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.btn_repeat.clicked.connect(self._cycle_repeat_mode)
         self.btn_lib_drawer.clicked.connect(self._on_toggle_library_drawer)
         self.np_btn_browser.clicked.connect(self.toggle_classic_browser)
+        self.btn_np_mpv_mode.clicked.connect(lambda checked: self._on_toggle_mpv_audio_only(bool(checked)))
 
         np_row1.addWidget(self.lbl_now_playing, 1)
-        for b in (self.btn_prev, self.btn_play, self.btn_stop, self.btn_next, self.btn_shuffle, self.btn_repeat, self.btn_lib_drawer, self.np_btn_browser):
+        for b in (self.btn_prev, self.btn_play, self.btn_stop, self.btn_next, self.btn_shuffle, self.btn_repeat, self.btn_lib_drawer, self.np_btn_browser, self.btn_np_mpv_mode):
             np_row1.addWidget(b)
         np_vbox.addLayout(np_row1)
 
@@ -980,6 +1005,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.viz_tab_index = self.tabs.addTab(self._wrap_scroll(self._build_visualizer_tab()), "Visualizer")
         self.display_tab_index = self.tabs.addTab(self._wrap_scroll(self._build_display_tab()), "dvLED && Display")
         self.presets_tab_index = self.tabs.addTab(self._wrap_scroll(self._build_presets_tab()), "Presets")
+        self.audio_tab_index = self.tabs.addTab(self._wrap_scroll(self._build_audio_tab()), "Audio Source")
 
         self.vj_tab_index = self.main_tabs.addTab(vj_tab, "VJ Console")
         self.library_tab_index = self.main_tabs.addTab(self._build_library_tab(), "Music Library")
@@ -1302,6 +1328,15 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         layout.addStretch(1)
         return page
 
+    def _build_audio_tab(self) -> QWidget:
+        """4th Pro VJ Console tab hosting full audio input, gate, mic, and diagnostics controls."""
+        tab = QWidget()
+        self.pro_audio_tab_layout = QVBoxLayout(tab)
+        self.pro_audio_tab_layout.setContentsMargins(8, 8, 8, 8)
+        self.pro_audio_tab_layout.setSpacing(8)
+        self.pro_audio_tab_layout.addStretch(1)
+        return tab
+
     def _build_visualizer_tab(self) -> QWidget:
         """2-column Arithmos layout: Modes + Scale/Palette left, 9 sliders right."""
         tab = QWidget()
@@ -1345,6 +1380,31 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self._mode_buttons[mode_name] = btn
             mode_grid.addWidget(btn, idx // 3, idx % 3)
         left_col.addLayout(mode_grid)
+
+        # Modular 20+ Preset Gallery picker + Prev/Next ([ / ])
+        gallery_row = QHBoxLayout()
+        gallery_row.setSpacing(4)
+        gal_lbl = QLabel("Gallery:")
+        gal_lbl.setObjectName("mutedLabel")
+        self.btn_preset_prev = QPushButton("[")
+        self.btn_preset_prev.setObjectName("compactBtn")
+        self.btn_preset_prev.setToolTip("Previous visualizer preset ([)")
+        self.btn_preset_prev.clicked.connect(lambda: self.step_visualizer_preset(-1))
+        self.cmb_preset_gallery = QComboBox()
+        self.cmb_preset_gallery.setToolTip("Browse 20+ modular BeatBox & SpectroVizard presets by category")
+        for cat_name, names in PRESET_CATEGORIES.items():
+            for pname in names:
+                self.cmb_preset_gallery.addItem(f"{cat_name}: {pname}", pname)
+        self.cmb_preset_gallery.currentIndexChanged.connect(self._on_gallery_preset_changed)
+        self.btn_preset_next = QPushButton("]")
+        self.btn_preset_next.setObjectName("compactBtn")
+        self.btn_preset_next.setToolTip("Next visualizer preset (])")
+        self.btn_preset_next.clicked.connect(lambda: self.step_visualizer_preset(1))
+        gallery_row.addWidget(gal_lbl)
+        gallery_row.addWidget(self.btn_preset_prev)
+        gallery_row.addWidget(self.cmb_preset_gallery, 1)
+        gallery_row.addWidget(self.btn_preset_next)
+        left_col.addLayout(gallery_row)
 
         # Dedicated Element Shape row (5 shapes) — inline label saves vertical height
         shape_row = QHBoxLayout()
@@ -1818,6 +1878,56 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         bo_row.addStretch(1)
         layout.addLayout(bo_row)
 
+        vid_grp = QGroupBox("Video Backdrop (Optional mpv + yt-dlp)")
+        vid_v = QVBoxLayout(vid_grp)
+        vid_v.setContentsMargins(10, 8, 10, 8)
+        vid_v.setSpacing(6)
+        vid_r1 = QHBoxLayout()
+        vid_r1.setSpacing(6)
+        self.txt_video_url = QLineEdit()
+        self.txt_video_url.setPlaceholderText("Paste web video URL or choose local .mp4 / .mkv / .webm...")
+        self.txt_video_url.setClearButtonEnabled(True)
+        self.txt_video_url.returnPressed.connect(self._on_play_video_backdrop)
+        self.btn_video_browse = QPushButton("File...")
+        self.btn_video_browse.setObjectName("compactBtn")
+        self.btn_video_browse.clicked.connect(self._on_browse_video_backdrop)
+        self.btn_video_play = QPushButton("Load && Play")
+        self.btn_video_play.setObjectName("compactBtn")
+        self.btn_video_play.setToolTip("Launch mpv behind Transparent OutputWindow (audio feeds visualizer via loopback)")
+        self.btn_video_play.clicked.connect(self._on_play_video_backdrop)
+        vid_r1.addWidget(self.txt_video_url, 1)
+        vid_r1.addWidget(self.btn_video_browse)
+        vid_r1.addWidget(self.btn_video_play)
+        vid_v.addLayout(vid_r1)
+
+        vid_r2 = QHBoxLayout()
+        vid_r2.setSpacing(6)
+        self.btn_video_pause = QPushButton("Pause/Resume")
+        self.btn_video_pause.setObjectName("compactBtn")
+        self.btn_video_pause.clicked.connect(self._on_pause_video_backdrop)
+        self.btn_video_stop = QPushButton("Stop Video")
+        self.btn_video_stop.setObjectName("compactBtn")
+        self.btn_video_stop.clicked.connect(self._on_stop_video_backdrop)
+        self.chk_video_mute = QCheckBox("Mute Video")
+        self.chk_video_mute.toggled.connect(self._on_mute_video_backdrop)
+        self.chk_video_audio_only = QCheckBox("Audio Only")
+        self.chk_video_audio_only.setToolTip("Stream audio only (--no-video) with no video window")
+        self.chk_video_audio_only.clicked.connect(lambda checked: self._on_toggle_mpv_audio_only(bool(checked)))
+        self.btn_video_sync = QPushButton("Sync Bounds")
+        self.btn_video_sync.setObjectName("compactBtn")
+        self.btn_video_sync.setToolTip("Align mpv backdrop to OutputWindow (X, Y, W, H)")
+        self.btn_video_sync.clicked.connect(self._on_sync_video_backdrop)
+        self.lbl_video_status = QLabel(self.video_backend.status_summary())
+        self.lbl_video_status.setObjectName("sectionSub")
+        vid_r2.addWidget(self.btn_video_pause)
+        vid_r2.addWidget(self.btn_video_stop)
+        vid_r2.addWidget(self.chk_video_mute)
+        vid_r2.addWidget(self.chk_video_audio_only)
+        vid_r2.addWidget(self.btn_video_sync)
+        vid_r2.addWidget(self.lbl_video_status, 1)
+        vid_v.addLayout(vid_r2)
+        layout.addWidget(vid_grp)
+
         tools_row = QHBoxLayout()
         tools_row.setSpacing(8)
         self.btn_open_sim = QPushButton("Simulate Resolution...")
@@ -1951,10 +2061,12 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             (self.cmb_label_style, "Label Style", "Switch Technical, Bilingual, or Classical labels"),
             (self.btn_about, "About Harmonia and Shortcuts", "Open Harmonia info and keyboard shortcuts"),
             (self.signal_meter, "Input Signal Level", "Live audio input dBFS meter"),
+            (self.btn_stream_url, "Stream URL via mpv", "Open URL dialog to play web/video stream via mpv"),
             (self.btn_audio_expand, "Audio Setup Toggle", "Expand or collapse full audio input controls"),
             (self.btn_blackout, "Blackout", "Toggle output blackout"),
             (self.btn_freeze, "Freeze", "Freeze or unfreeze visualizer"),
             (self.btn_align, "Alignment Grid", "Toggle pixel alignment guide on output"),
+            (self.btn_redeploy_output, "Redeploy Output", "Re-open and raise the visualizer output window at its saved position and size"),
             (self.btn_test_signal, "Test Signal", "Toggle silent visual test signal"),
             (self.cmb_test_mode, "Test Signal Mode", "Choose test signal pattern"),
             (self.cmb_input_mode, "Audio Input Mode", "Select audio input source"),
@@ -2018,6 +2130,14 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             (self.btn_classic_browser, "Open Classic Library Browser", "Open multi-pane library browser"),
             (self.np_btn_browser, "Open Classic Library Browser", "Open multi-pane library browser"),
             (self.easy_btn_browser, "Open Classic Library Browser", "Open multi-pane library browser"),
+            (self.txt_video_url, "Video Backdrop URL or File", "Paste web video URL or local video path"),
+            (self.btn_video_browse, "Browse Video Backdrop File", "Choose local video file for mpv backdrop"),
+            (self.btn_video_play, "Load and Play Video Backdrop", "Start mpv video backdrop behind transparent output"),
+            (self.btn_video_pause, "Pause or Resume Video Backdrop", "Toggle mpv playback pause"),
+            (self.btn_video_stop, "Stop Video Backdrop", "Stop mpv video backdrop"),
+            (self.chk_video_mute, "Mute Video Backdrop", "Mute or unmute mpv video audio"),
+            (self.chk_video_audio_only, "Video Backdrop Audio Only", "Stream audio only without opening a video window"),
+            (self.btn_video_sync, "Sync Video Backdrop Bounds", "Align mpv window to OutputWindow bounds"),
         ]
         for widget, name, desc in pairs:
             if widget is not None:
@@ -2677,13 +2797,27 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self._update_audio_source_ui()
 
     def _on_audio_expand_toggled(self, checked: bool) -> None:
+        if self.state.ui_experience_mode == "pro":
+            self.main_tabs.setCurrentIndex(self.vj_tab_index)
+            self.tabs.setCurrentIndex(self.audio_tab_index)
+            self.src_group.setVisible(True)
+            self._updating_ui = True
+            try:
+                self.btn_audio_expand.setChecked(True)
+                self.btn_audio_expand.setText("Audio Setup ▴")
+            finally:
+                self._updating_ui = False
+            return
         self._audio_expanded = bool(checked)
         self.src_group.setVisible(self._audio_expanded)
         self.btn_audio_expand.setText("Audio Setup ▴" if self._audio_expanded else "Audio Setup ▾")
 
     def _apply_player_visibility(self) -> None:
         is_local = self.state.input_mode == "local_player"
-        self.np_bar.setVisible(is_local)
+        is_mpv = getattr(self, "_active_playback_backend", "local") == "mpv"
+        self.np_bar.setVisible(is_local or is_mpv)
+        if hasattr(self, "btn_np_mpv_mode"):
+            self.btn_np_mpv_mode.setVisible(is_mpv)
         if hasattr(self, "easy_btn_browser"):
             self.easy_btn_browser.setVisible(is_local)
 
@@ -2958,6 +3092,16 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self._updating_ui = False
         idx = {"easy": 0, "studio": 1, "pro": 2}[m]
         self.exp_stack.setCurrentIndex(idx)
+        if m == "pro":
+            if self.src_group.parentWidget() is not self.pro_audio_tab_layout.parentWidget():
+                self._root_layout.removeWidget(self.src_group)
+                self.pro_audio_tab_layout.insertWidget(0, self.src_group)
+            self.src_group.setVisible(True)
+        else:
+            if self.src_group.parentWidget() is not self._root_layout.parentWidget():
+                self.pro_audio_tab_layout.removeWidget(self.src_group)
+                self._root_layout.insertWidget(self._src_root_index, self.src_group)
+            self.src_group.setVisible(self._audio_expanded)
         show_labels = m in ("studio", "pro")
         self.lbl_style_cap.setVisible(show_labels)
         self.cmb_label_style.setVisible(show_labels)
@@ -3015,11 +3159,45 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
 
     def open_simulator(self) -> None:
         if self.simulator_window is None:
-            self.simulator_window = SimulatorWindow(self.output_window)
+            self.simulator_window = SimulatorWindow(
+                self.output_window,
+                on_apply_size=self._on_simulator_apply_size,
+            )
         self.simulator_window.set_virtual_size(self.state.output_w, self.state.output_h)
         self.simulator_window.show()
         self.simulator_window.raise_()
         self.simulator_window.activateWindow()
+
+    def _on_simulator_apply_size(self, pw: int, ph: int) -> None:
+        self._updating_ui = True
+        try:
+            self.spn_w.setValue(int(pw))
+            self.spn_h.setValue(int(ph))
+        finally:
+            self._updating_ui = False
+        self._update_output_monitor_anchor()
+        self.refresh_display_profiles()
+        self._sync_controls_from_state()
+
+    def redeploy_output_window(self) -> None:
+        """Re-open, reset geometry/flags, and raise OutputWindow without altering saved settings or Blackout."""
+        self.output_window.set_safe_preview_mode(False)
+        self.output_window.apply_geometry(
+            self.state.output_x,
+            self.state.output_y,
+            self.state.output_w,
+            self.state.output_h,
+        )
+        if not self.output_window.isVisible():
+            self.output_window.set_safe_preview_mode(True)
+            self.output_window.showNormal()
+            self.output_window.show()
+        self.output_window.raise_()
+        self.output_window.update()
+        self._sync_black_curtain()
+        if self.simulator_window is not None and self.simulator_window.isVisible():
+            self.simulator_window.refresh()
+        self._update_header_tagline()
 
     def hide_output_window(self) -> None:
         """Hide the external/LED output without hiding or lowering ControlWindow."""
@@ -3198,6 +3376,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         vol = value / 100.0
         self.state.volume = vol
         self.player.set_volume(vol)
+        if getattr(self, "_active_playback_backend", "local") == "mpv":
+            self.video_backend.set_volume(vol)
 
     def _on_pre_fader_toggled(self, checked: bool) -> None:
         self.state.pre_fader = checked
@@ -3224,7 +3404,12 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                 pw = int(prof.get("w", 128))
                 ph = int(prof.get("h", 64))
                 self.cmb_profile.addItem(f"{name} ({pw}x{ph})", prof)
-                if matched_pro < 0 and (px, py, pw, ph) == (cur_x, cur_y, cur_w, cur_h):
+                cur_rel_x = int(self.state.output_rel_x) if self.state.output_monitor_name else cur_x
+                cur_rel_y = int(self.state.output_rel_y) if self.state.output_monitor_name else cur_y
+                if matched_pro < 0 and (
+                    (px, py, pw, ph) == (cur_x, cur_y, cur_w, cur_h)
+                    or (px, py, pw, ph) == (cur_rel_x, cur_rel_y, cur_w, cur_h)
+                ):
                     matched_pro = idx
 
             self.easy_cmb_profile.clear()
@@ -3236,7 +3421,12 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                 pw = int(prof.get("w", 128))
                 ph = int(prof.get("h", 64))
                 self.easy_cmb_profile.addItem(f"{name} ({pw}x{ph})", ("profile", prof))
-                if matched_easy < 0 and (px, py, pw, ph) == (cur_x, cur_y, cur_w, cur_h):
+                cur_rel_x = int(self.state.output_rel_x) if self.state.output_monitor_name else cur_x
+                cur_rel_y = int(self.state.output_rel_y) if self.state.output_monitor_name else cur_y
+                if matched_easy < 0 and (
+                    (px, py, pw, ph) == (cur_x, cur_y, cur_w, cur_h)
+                    or (px, py, pw, ph) == (cur_rel_x, cur_rel_y, cur_w, cur_h)
+                ):
                     matched_easy = self.easy_cmb_profile.count() - 1
             for i, scr in enumerate(QGuiApplication.screens(), start=1):
                 g = scr.geometry()
@@ -3278,6 +3468,11 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                     px = g.x() + px
                     py = g.y() + py
                     break
+        else:
+            mon_data = self.cmb_monitor.currentData()
+            if isinstance(mon_data, tuple) and len(mon_data) >= 2:
+                px = int(mon_data[0]) + px
+                py = int(mon_data[1]) + py
         if bg in BG_MODES:
             self.state.bg_mode = bg
         self.spn_x.setValue(px)
@@ -3320,13 +3515,22 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.refresh_display_profiles()
 
     def refresh_monitors(self) -> None:
+        prev_idx = self.cmb_monitor.currentIndex()
         self.cmb_monitor.clear()
+        sel_idx = 0
+        want_mon = str(self.state.output_monitor_name or "").strip()
         for i, scr in enumerate(QGuiApplication.screens(), start=1):
             g = scr.geometry()
             self.cmb_monitor.addItem(
                 f"{i}: {scr.name()} ({g.width()}x{g.height()} @ {g.x()},{g.y()})",
                 (g.x(), g.y(), g.width(), g.height()),
             )
+            if want_mon and scr.name() == want_mon:
+                sel_idx = i - 1
+        if 0 <= prev_idx < self.cmb_monitor.count() and not want_mon:
+            sel_idx = prev_idx
+        if self.cmb_monitor.count() > 0:
+            self.cmb_monitor.setCurrentIndex(sel_idx)
 
     def _on_snap_monitor(self) -> None:
         data = self.cmb_monitor.currentData()
@@ -3362,6 +3566,14 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self._update_lyric_offset_labels()
         self._refresh_lyric_status_ui()
         self.refresh_display_profiles()
+        if self.video_backend.is_running():
+            self.video_backend.sync_geometry(
+                self.state.output_x,
+                self.state.output_y,
+                self.state.output_w,
+                self.state.output_h,
+            )
+            self.output_window.raise_()
         info_txt = f"{self.state.output_w} x {self.state.output_h} @ ({self.state.output_x}, {self.state.output_y})"
         self.lbl_preview_info.setText(info_txt)
         self.st_lbl_preview_info.setText(info_txt)
@@ -3489,6 +3701,157 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
 
     def _on_bg_slide_next(self) -> None:
         self.output_window.advance_slideshow(1)
+
+    def _on_browse_video_backdrop(self) -> None:
+        chosen, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choose Video Backdrop",
+            str(self.app_root / "media"),
+            "Videos (*.mp4 *.mkv *.webm *.mov *.avi *.m4v);;All Files (*)",
+        )
+        if chosen:
+            self.txt_video_url.setText(chosen)
+
+    def _sync_mpv_mode_controls(self, audio_only: bool) -> None:
+        self._updating_ui = True
+        try:
+            if hasattr(self, "chk_video_audio_only"):
+                self.chk_video_audio_only.setChecked(bool(audio_only))
+            if hasattr(self, "btn_np_mpv_mode"):
+                self.btn_np_mpv_mode.setChecked(bool(audio_only))
+                self.btn_np_mpv_mode.setText("Audio Only" if audio_only else "Video")
+        finally:
+            self._updating_ui = False
+
+    def _on_toggle_mpv_audio_only(self, audio_only: bool) -> None:
+        if self._updating_ui:
+            return
+        self._sync_mpv_mode_controls(bool(audio_only))
+        if getattr(self, "_active_playback_backend", "local") == "mpv" and self.video_backend.is_running():
+            target = self.txt_video_url.text().strip()
+            if not target:
+                return
+            pos = self.video_backend.get_position()
+            self._on_play_video_backdrop()
+            if pos > 1.0 and self.video_backend.is_running():
+                QTimer.singleShot(800, lambda p=pos: self.video_backend.seek(p) if self.video_backend.is_running() else None)
+
+    def _on_open_stream_url_dialog(self) -> None:
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Stream Web URL or Video (mpv)")
+        dlg.setMinimumWidth(int(480 * self._ui_scale()))
+        lay = QVBoxLayout(dlg)
+        lay.setSpacing(10)
+
+        self.video_backend.refresh_binaries()
+        status_lbl = QLabel(self.video_backend.status_summary())
+        status_lbl.setObjectName("sectionSub")
+        lay.addWidget(status_lbl)
+
+        url_edit = QLineEdit()
+        url_edit.setPlaceholderText("Paste YouTube / web URL or local video path...")
+        url_edit.setClearButtonEnabled(True)
+        clip = QGuiApplication.clipboard().text().strip()
+        if is_web_url(clip):
+            url_edit.setText(clip)
+        elif self.txt_video_url.text().strip():
+            url_edit.setText(self.txt_video_url.text().strip())
+        lay.addWidget(url_edit)
+
+        chk_audio = QCheckBox("Audio Only (--no-video, no mpv window)")
+        chk_audio.setChecked(bool(self.chk_video_audio_only.isChecked()))
+        lay.addWidget(chk_audio)
+
+        hint = QLabel("Tip: You can also press Ctrl+V anywhere in Harmonia to play a copied URL.")
+        hint.setObjectName("mutedLabel")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        btns = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        ok_btn = btns.button(QDialogButtonBox.StandardButton.Ok)
+        if ok_btn is not None:
+            ok_btn.setText("Load && Play")
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        url_edit.returnPressed.connect(dlg.accept)
+        lay.addWidget(btns)
+
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            target = url_edit.text().strip()
+            if target:
+                self.txt_video_url.setText(target)
+                self._sync_mpv_mode_controls(bool(chk_audio.isChecked()))
+                self._on_play_video_backdrop()
+
+    def handle_paste_shortcut(self, text: str) -> bool:
+        """Handle Ctrl+V anywhere outside text fields to immediately play a pasted URL or video file."""
+        clean = str(text or "").strip().strip('"').strip("'")
+        if not clean:
+            return False
+        video_exts = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"}
+        is_local_video = os.path.isfile(clean) and Path(clean).suffix.lower() in video_exts
+        if not (is_web_url(clean) or is_local_video):
+            return False
+        self.txt_video_url.setText(clean)
+        self._on_play_video_backdrop()
+        return True
+
+    def _on_play_video_backdrop(self) -> None:
+        target = self.txt_video_url.text().strip()
+        audio_only = bool(self.chk_video_audio_only.isChecked())
+        self._sync_mpv_mode_controls(audio_only)
+        self.video_backend.set_volume(self.state.volume)
+        ok, msg = self.video_backend.load(
+            target,
+            audio_only=audio_only,
+            x=self.state.output_x,
+            y=self.state.output_y,
+            w=self.state.output_w,
+            h=self.state.output_h,
+        )
+        self.lbl_video_status.setText(msg)
+        if not ok:
+            self.lbl_now_playing.setText(msg)
+            self.np_bar.setVisible(True)
+            return
+        self._active_playback_backend = "mpv"
+        self.player.pause()
+        if (not audio_only) and self.state.bg_mode != "Transparent":
+            self._on_bg_mode_changed("Transparent")
+        if LoopbackEngine.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
+            self.set_input_mode("default_loopback", start_stream=True)
+        self.lbl_now_playing.setText(f"Stream: {target}")
+        self.btn_play.setText("Pause")
+        self._apply_player_visibility()
+        if not audio_only:
+            self.output_window.raise_()
+
+    def _on_pause_video_backdrop(self) -> None:
+        paused = self.video_backend.toggle_pause()
+        self.btn_play.setText("Play" if paused else "Pause")
+        self.lbl_video_status.setText(self.video_backend.status_summary())
+
+    def _on_stop_video_backdrop(self) -> None:
+        self._active_playback_backend = "local"
+        self.video_backend.cleanup()
+        self.btn_play.setText("Play")
+        self._apply_player_visibility()
+        self.lbl_video_status.setText(self.video_backend.status_summary())
+
+    def _on_mute_video_backdrop(self, checked: bool) -> None:
+        self.video_backend.set_mute(bool(checked))
+
+    def _on_sync_video_backdrop(self) -> None:
+        self.video_backend.sync_geometry(
+            self.state.output_x,
+            self.state.output_y,
+            self.state.output_w,
+            self.state.output_h,
+        )
+        self.output_window.raise_()
+        self.lbl_video_status.setText(self.video_backend.status_summary())
 
     def _on_reset_bg_image(self) -> None:
         self.state.bg_image_path = ""
@@ -3639,9 +4002,30 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                     s_btn.setChecked(s_slot == matched_slot)
                 self.easy_cmb_mode.setCurrentText(mode_name)
                 self.st_cmb_mode.setCurrentText(mode_name)
+                if hasattr(self, "cmb_preset_gallery"):
+                    g_idx = self.cmb_preset_gallery.findData(mode_name)
+                    if g_idx >= 0:
+                        self.cmb_preset_gallery.setCurrentIndex(g_idx)
             finally:
                 self._updating_ui = False
             self.output_window.update()
+
+    def _on_gallery_preset_changed(self, idx: int) -> None:
+        if self._updating_ui or idx < 0:
+            return
+        pname = self.cmb_preset_gallery.itemData(idx)
+        if isinstance(pname, str) and pname in VISUAL_MODES:
+            self._on_mode_clicked(pname)
+
+    def step_visualizer_preset(self, delta: int) -> None:
+        if not VISUAL_MODES:
+            return
+        try:
+            cur = VISUAL_MODES.index(self.state.mode)
+        except ValueError:
+            cur = 0
+        nxt = (cur + int(delta)) % len(VISUAL_MODES)
+        self._on_mode_clicked(VISUAL_MODES[nxt])
 
     def _on_bar_shape_clicked(self, shape_name: str) -> None:
         if not self._updating_ui and shape_name in BAR_SHAPES:
@@ -3884,6 +4268,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.tabs.setTabText(self.viz_tab_index, TAB_TITLES["visualizer"][st])
         self.tabs.setTabText(self.display_tab_index, TAB_TITLES["display"][st])
         self.tabs.setTabText(self.presets_tab_index, TAB_TITLES["presets"][st])
+        self.tabs.setTabText(self.audio_tab_index, TAB_TITLES["audio"][st])
 
         # Key control labels + concise tooltips
         self.lbl_gate_title.setText(CONTROL_LABELS["gate"][st])
@@ -4065,6 +4450,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             ("T", "Toggle Transparent / Solid Black"),
             ("1 – 4", "Recall Starter Look / Preset 1–4"),
             ("P", "Play / Pause Built-In Music"),
+            ("[ / ]", "Previous / Next Visualizer Preset"),
+            ("Ctrl+V", "Paste URL & Play via mpv"),
             ("Left / Right", "Previous / Next Track (Shift = Seek ±10s)"),
             ("Esc / Ctrl+Q", "Close Dialog / Quit Harmonia (with confirm)"),
         ]

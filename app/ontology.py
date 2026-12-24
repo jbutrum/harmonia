@@ -146,6 +146,11 @@ TAB_TITLES: dict[str, dict[str, str]] = {
         "bilingual": "VJ Console",
         "classical": "Ἁρμονία · Console",
     },
+    "audio": {
+        "technical": "Audio Source",
+        "bilingual": "Audio · Apeiron",
+        "classical": "Ἄπειρον · Audio",
+    },
     "music_library": {
         "technical": "Music Library",
         "bilingual": "Library · Mousikē",

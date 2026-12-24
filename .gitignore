@@ -1,5 +1,6 @@
 # Environment and build output
 .venv/
+bin/
 build/
 dist/
 __pycache__/

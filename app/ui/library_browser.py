@@ -70,6 +70,15 @@ class _TrackModel(QAbstractTableModel):
         self._icons.clear()
         self.endResetModel()
 
+    def invalidate_icons(self) -> None:
+        self._icons.clear()
+        if self.tracks:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(len(self.tracks) - 1, 0),
+                [Qt.ItemDataRole.DecorationRole],
+            )
+
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.tracks)
 
@@ -363,10 +372,17 @@ class LibraryBrowser(QWidget):
             for field, choices in self.facets.items():
                 selected = {item.text() for item in choices.selectedItems()}
                 values = sorted({_facet(track, field) for track in tracks}, key=str.casefold)
-                choices.clear()
-                for value in values:
-                    item = QListWidgetItem(value, choices)
-                    item.setSelected(value in selected)
+                choices.setUpdatesEnabled(False)
+                try:
+                    choices.clear()
+                    choices.addItems(values)
+                    if selected:
+                        for idx in range(choices.count()):
+                            it = choices.item(idx)
+                            if it.text() in selected:
+                                it.setSelected(True)
+                finally:
+                    choices.setUpdatesEnabled(True)
                 selected &= set(values)
                 if selected:
                     tracks = [track for track in tracks if _facet(track, field) in selected]

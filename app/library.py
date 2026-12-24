@@ -1110,6 +1110,61 @@ def extract_cover_art_bytes(track: TrackRecord, media_dir: Path) -> bytes | None
     return None
 
 
+class LyricsSyncWorker(QThread):
+    """Fast background worker that scans directories once per folder for .lrc sidecars."""
+
+    finished_sync = Signal(int)
+
+    def __init__(self, library: MusicLibrary, parent=None) -> None:
+        super().__init__(parent)
+        self.library = library
+        self._cancel = False
+
+    def request_cancel(self) -> None:
+        self._cancel = True
+
+    def run(self) -> None:
+        updated = 0
+        try:
+            tracks = self.library.query_tracks()
+            dir_lrc_stems: dict[str, set[str]] = {}
+            updates: list[tuple[int, int]] = []
+            for tr in tracks:
+                if self._cancel:
+                    return
+                if not tr.available:
+                    continue
+                full = tr.full_path(self.library.media_dir)
+                p = Path(full)
+                parent_s = str(p.parent)
+                if parent_s not in dir_lrc_stems:
+                    stems: set[str] = set()
+                    try:
+                        with os.scandir(parent_s) as entries:
+                            for e in entries:
+                                if e.is_file() and Path(e.name).suffix.casefold() == ".lrc":
+                                    stems.add(Path(e.name).stem.casefold())
+                    except OSError:
+                        pass
+                    dir_lrc_stems[parent_s] = stems
+                has_lrc = 1 if p.stem.casefold() in dir_lrc_stems[parent_s] else 0
+                if has_lrc != int(tr.has_lyrics):
+                    updates.append((has_lrc, tr.id))
+            if updates and not self._cancel:
+                with self.library._lock:
+                    conn = self.library._connect()
+                    try:
+                        conn.executemany("UPDATE tracks SET has_lyrics = ? WHERE id = ?", updates)
+                        conn.commit()
+                        updated = len(updates)
+                    finally:
+                        conn.close()
+        except Exception:
+            updated = 0
+        if not self._cancel:
+            self.finished_sync.emit(updated)
+
+
 class NasProbeWorker(QThread):
     """Lightweight startup probe checking root reachability off the GUI thread."""
 

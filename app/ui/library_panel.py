@@ -7,8 +7,8 @@ from pathlib import Path
 import random
 import sqlite3
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from app.audio_player import LocalAudioPlayer, TrackPreloadWorker, has_pyav_support, is_extension_playable
 from app.library import (
     LibraryScanWorker,
+    LyricsSyncWorker,
     NasProbeWorker,
     TrackRecord,
     extract_cover_art_bytes,
@@ -44,6 +45,35 @@ from app.state import (
 from app.ui.library_browser import LibraryBrowser
 from app.ui.theme import _format_time
 from app.ui.widgets import LibraryFoldersDialog, LibraryTable
+
+
+class _CoverArtWorker(QThread):
+    """Loads cover art bytes off the GUI thread so Library scrolling never freezes."""
+
+    art_ready = Signal(str, QImage)
+
+    def __init__(self, jobs: list[tuple[str, TrackRecord, Path]], parent=None) -> None:
+        super().__init__(parent)
+        self._jobs = jobs
+        self._cancel = False
+
+    def request_cancel(self) -> None:
+        self._cancel = True
+
+    def run(self) -> None:
+        for key, track, media_dir in self._jobs:
+            if self._cancel:
+                return
+            raw = extract_cover_art_bytes(track, media_dir)
+            img = QImage()
+            if raw and img.loadFromData(raw):
+                img = img.scaled(
+                    64,
+                    64,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            self.art_ready.emit(key, img)
 
 
 class LibraryPanelMixin:
@@ -355,6 +385,7 @@ class LibraryPanelMixin:
 
         rows = self.library.query_tracks(search=search, filter_mode=fm, filter_value=fv, sort_by=sort_by)
         self._library_rows = rows
+        self.library_table.setUpdatesEnabled(False)
         self.library_table.setRowCount(len(rows))
         muted = QColor("#6C7A91")
         gold = QColor("#F2B94B")
@@ -398,6 +429,7 @@ class LibraryPanelMixin:
             self.library_table.setItem(r, 3, it_time)
             self.library_table.setItem(r, 4, it_fmt)
             self.library_table.setItem(r, 5, it_status)
+        self.library_table.setUpdatesEnabled(True)
 
         stats = self.library.count_stats()
         stat_txt = f"{len(rows)}/{stats['total']} tracks"
@@ -599,6 +631,10 @@ class LibraryPanelMixin:
 
         if self.state.input_mode != "local_player":
             self.set_input_mode("local_player")
+        if getattr(self, "_active_playback_backend", "local") == "mpv":
+            self._active_playback_backend = "local"
+            if getattr(self, "video_backend", None) is not None:
+                self.video_backend.stop()
 
         full = track.full_path(self.media_dir)
         self._last_playback_notice = ""
@@ -730,6 +766,11 @@ class LibraryPanelMixin:
             self._prebuffer_bytes = bytes(data_obj)
 
     def toggle_play_pause(self) -> None:
+        if getattr(self, "_active_playback_backend", "local") == "mpv" and self.video_backend.is_running():
+            paused = self.video_backend.toggle_pause()
+            self.btn_play.setText("Play" if paused else "Pause")
+            self.lbl_video_status.setText(self.video_backend.status_summary())
+            return
         if self.state.input_mode != "local_player":
             self.set_input_mode("local_player")
         if self.player.is_playing():
@@ -758,6 +799,17 @@ class LibraryPanelMixin:
         self._update_audio_source_ui()
 
     def stop_track(self) -> None:
+        if getattr(self, "_active_playback_backend", "local") == "mpv":
+            self._active_playback_backend = "local"
+            if getattr(self, "video_backend", None) is not None:
+                self.video_backend.stop()
+            self.btn_play.setText("Play")
+            self.seek_slider.setValue(0)
+            self.lbl_time.setText("00:00 / 00:00")
+            if hasattr(self, "lbl_video_status"):
+                self.lbl_video_status.setText(self.video_backend.status_summary())
+            self._apply_player_visibility()
+            return
         self._preload_gen += 1
         self._buffering = False
         self.player.stop()
@@ -837,11 +889,39 @@ class LibraryPanelMixin:
 
     def _on_seek_released(self) -> None:
         self._seeking = False
+        if getattr(self, "_active_playback_backend", "local") == "mpv" and self.video_backend.is_running():
+            dur = getattr(self, "_mpv_last_dur", 0.0)
+            if dur <= 0.0:
+                dur = self.video_backend.get_duration()
+            if dur > 0.0:
+                self.video_backend.seek((self.seek_slider.value() / 1000.0) * dur)
+            return
         dur = self.player.get_duration_sec()
         if dur > 0.0:
             self.player.seek((self.seek_slider.value() / 1000.0) * dur)
 
     def update_transport_ui(self) -> None:
+        if getattr(self, "_active_playback_backend", "local") == "mpv":
+            if not self.video_backend.is_running():
+                self._active_playback_backend = "local"
+                self.btn_play.setText("Play")
+                self._apply_player_visibility()
+                return
+            import time as _t
+            now_t = _t.monotonic()
+            if (now_t - getattr(self, "_mpv_poll_t", 0.0)) < 0.5:
+                return
+            self._mpv_poll_t = now_t
+            dur = self.video_backend.get_duration()
+            pos = self.video_backend.get_position()
+            self._mpv_last_dur = dur
+            self.lbl_time.setText(f"{_format_time(pos)} / {_format_time(dur)}")
+            if not self._seeking and dur > 0.0:
+                val = int(round(max(0.0, min(1.0, pos / dur)) * 1000.0))
+                self.seek_slider.blockSignals(True)
+                self.seek_slider.setValue(val)
+                self.seek_slider.blockSignals(False)
+            return
         error = self.player.consume_playback_error()
         if error:
             self._last_playback_notice = error
@@ -873,21 +953,54 @@ class LibraryPanelMixin:
         key = str(track.folder_label() or track.album or track.path)
         if key in self._cover_art_cache:
             return self._cover_art_cache[key]
-        raw = extract_cover_art_bytes(track, self.media_dir)
-        pm: QPixmap | None = None
-        if raw:
-            loaded = QPixmap()
-            if loaded.loadFromData(raw):
-                pm = loaded.scaled(
-                    64,
-                    64,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
+        if not getattr(track, "available", True):
+            return None
+        pending = getattr(self, "_cover_art_pending", None)
+        if pending is None:
+            pending = {}
+            self._cover_art_pending = pending
+        if key not in pending and len(pending) < 120:
+            pending[key] = track
+            self._schedule_cover_art_worker()
+        return None
+
+    def _schedule_cover_art_worker(self) -> None:
+        w = getattr(self, "_cover_worker", None)
+        if w is not None and w.isRunning():
+            return
+        pending = getattr(self, "_cover_art_pending", None)
+        if not pending:
+            return
+        jobs = [(k, tr, self.media_dir) for k, tr in list(pending.items())[:40]]
+        for k, _tr, _md in jobs:
+            pending.pop(k, None)
+        worker = _CoverArtWorker(jobs, self)
+        worker.art_ready.connect(self._on_cover_art_ready)
+        worker.finished.connect(self._schedule_cover_art_worker)
+        self._cover_worker = worker
+        worker.start()
+
+    def _on_cover_art_ready(self, key: str, img: QImage) -> None:
         if len(self._cover_art_cache) > 512:
             self._cover_art_cache.clear()
-        self._cover_art_cache[key] = pm
-        return pm
+        self._cover_art_cache[key] = QPixmap.fromImage(img) if not img.isNull() else None
+        if getattr(self, "_classic_browser", None) is not None:
+            self._classic_browser.model.invalidate_icons()
+
+    def _start_lyrics_sync(self) -> None:
+        w = getattr(self, "_lyrics_sync_worker", None)
+        if w is not None and w.isRunning():
+            return
+        worker = LyricsSyncWorker(self.library, self)
+        worker.finished_sync.connect(self._on_lyrics_sync_finished)
+        self._lyrics_sync_worker = worker
+        worker.start()
+
+    def _on_lyrics_sync_finished(self, updated: int) -> None:
+        if updated > 0:
+            self.refresh_library_view()
+            if getattr(self, "_classic_browser", None) is not None:
+                self._classic_browser.refresh()
 
     def toggle_classic_browser(self) -> None:
         if self._classic_browser is None:
@@ -908,6 +1021,8 @@ class LibraryPanelMixin:
                 browser.import_state(self.state.library_browser_state)
             self._classic_browser = browser
         self._classic_browser.toggle()
+        if self._classic_browser.isVisible():
+            self._start_lyrics_sync()
 
     def _on_browser_play(self, track: TrackRecord, displayed: list) -> None:
         self._play_context = list(displayed)
@@ -932,9 +1047,16 @@ class LibraryPanelMixin:
 
     def stop_background_workers(self) -> None:
         self.save_classic_browser_state()
+        if getattr(self, "video_backend", None) is not None:
+            self.video_backend.close()
         if self._classic_browser is not None:
             self._classic_browser.close()
-        for w in (self._scan_worker, self._probe_worker):
+        for w in (
+            self._scan_worker,
+            self._probe_worker,
+            getattr(self, "_cover_worker", None),
+            getattr(self, "_lyrics_sync_worker", None),
+        ):
             if w is not None and w.isRunning():
                 if hasattr(w, "request_cancel"):
                     w.request_cancel()

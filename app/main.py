@@ -109,6 +109,12 @@ class ShortcutFilter(QObject):
         if isinstance(focus, (QLineEdit, QAbstractSpinBox)):
             return False
 
+        if key == Qt.Key.Key_V and (mods & Qt.KeyboardModifier.ControlModifier):
+            clip = QApplication.clipboard().text().strip()
+            if clip and self._control.handle_paste_shortcut(clip):
+                return True
+            return False
+
         if key == Qt.Key.Key_Space:
             self._control.toggle_blackout()
             return True
@@ -147,6 +153,12 @@ class ShortcutFilter(QObject):
             return True
         if key == Qt.Key.Key_N:
             self._control.next_mythic_stage()
+            return True
+        if key == Qt.Key.Key_BracketLeft:
+            self._control.step_visualizer_preset(-1)
+            return True
+        if key == Qt.Key.Key_BracketRight:
+            self._control.step_visualizer_preset(1)
             return True
 
         return False
