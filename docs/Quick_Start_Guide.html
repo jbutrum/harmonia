@@ -74,6 +74,31 @@
   }
   th { color: var(--muted); font-weight: 600; }
   .safety { border-left: 4px solid var(--magenta); }
+  .shot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+    margin: 12px 0 4px;
+  }
+  .shot-figure {
+    margin: 0;
+    background: #080b12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .shot-figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #000;
+  }
+  .shot-figure figcaption {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
   footer {
     margin-top: 24px;
     padding-top: 14px;
@@ -110,8 +135,8 @@
     </ol>
     <p class="note">Tip: You can re-open the wizard anytime using the <strong>Quick Setup</strong> button at the top of the console.</p>
     <p>The shareable folder starts without personal settings or media. Harmonia creates settings from safe defaults on first run; the cover cache is kept in <code>config\cover_cache\</code>.</p>
-    <p>Use <strong>Skin</strong> in the console header to choose Daedalus, Midnight Violet, Ember, Ocean, or Graphite. The choice is saved with your settings and changes the control window only; it does not change the LED output or visualizer colors.</p>
-    <p>Click <strong>Faders</strong> in the header to open the visualizer controls as a separate mixer-style window. Scroll horizontally to reach all faders. Changes stay synchronized with the main controls and presets; the Bands fader is disabled in Chroma mode, and the LED dimmer retains its 5% minimum. Close the window and use <strong>Faders</strong> to reopen it.</p>
+    <p>Use <strong>Skin</strong> in the console header to choose <em>Daedalus</em>, <em>Concordia</em>, <em>Violet</em>, <em>Ember</em>, <em>Ocean</em>, or <em>Graphite</em>, and <strong>Labels</strong> to switch between <em>Technical</em>, <em>Bilingual</em>, and <em>Classical</em>. The choice is saved with your settings and changes the control window only; it does not change the LED output or visualizer colors.</p>
+    <p>In <strong>Pro Mode</strong> (5 tabs: <em>Visualizer · Arithmos</em>, <em>Display · Perainonta</em>, <em>Presets · Attunements</em>, <em>Audio · Apeiron</em>, and <em>Compositor · Synthesis</em>), <strong>Visualizer · Arithmos</strong> features a zero-scroll <strong>3-column preset button grid</strong>, an upgraded <strong>8-band color picker</strong> (16 LED-safe quick swatches, hex/live preview, <code>Save</code>/<code>Reset</code>/<code>Random</code>/<code>Auto</code>, right-click/<code>Shift+Click</code> copy/paste), and a built-in <strong>vertical mixer fader deck</strong> (<em>Signal &amp; Response</em>, <em>Geometry &amp; Resolution</em>, and <em>Stage Output &amp; Flags</em>) with inline <strong>Save</strong> and <strong>Save As...</strong> buttons. Secondary trims and the A/B crossfader use horizontal sliders. Click <strong>Faders</strong> in the header anytime to open or focus the detached mixer window.</p>
   </section>
 
   <div class="grid">
@@ -126,6 +151,14 @@
       <p>Plug your mixer's <strong>Aux / Rec Out / Tape Out</strong> into the PC's blue <strong>Line-In</strong> port or a USB audio interface. Choose <strong>Line-In / Audio Rig</strong>.</p>
       <h3>Option D — Local Music Files</h3>
       <p>Drop MP3, FLAC, WAV, OGG, M4A, MP4, AAC, ADTS, or WMA files into the <code>media\</code> folder—or drag and drop straight onto the Now Playing bar or Library tab. M4A/MP4, AAC/ADTS, and WMA playback uses Windows Media Foundation (WMF), not bundled FFmpeg codecs.</p>
+      <h3>Option E — Optional Drop-In C/C++ Helpers (<code>.\bin\</code>)</h3>
+      <p>Harmonia keeps its core lean using a <strong>C/C++ Engine Room, Python Cockpit</strong> layout. Drop optional binaries into <code>bin\</code> (gitignored) to unlock extra tools on demand:</p>
+      <ul>
+        <li><code>bin\MPV\</code> (<code>mpv.exe</code> + <code>yt-dlp.exe</code>): Click <strong>Stream URL...</strong> (or press <span class="key">Ctrl</span>+<span class="key">V</span>) to play web audio or borderless video behind Harmonia's transparent overlay with <code>loudnorm</code>, A–B looping, speed control, and <code>.m3u</code> queues.</li>
+        <li><code>bin\libprojectM-4.1.8\</code>: Hardware-accelerated <code>.milk</code> MilkDrop shaders selectable right from the <strong>MilkDrop</strong> tab in <em>Arithmos</em>.</li>
+        <li><code>bin\ffmpeg-9.1\</code> or <code>bin\</code> (<code>ffmpeg.exe</code>): Unlocks <strong>Export Video...</strong> in the top bar for deterministic offline <code>30/60 fps</code> <code>.mp4</code> rendering.</li>
+      </ul>
+      <p class="note">Core local playback remains 100% offline and FFmpeg-free when <code>bin\</code> is empty.</p>
       <p class="note">On Windows N editions, install Microsoft's <strong>Media Feature Pack</strong> (Settings → Apps → Optional features → Add an optional feature) and restart Windows if WMF playback codecs are unavailable. Opus is not supported by built-in local playback in this release: play it in an external player and choose <strong>Existing Audio Playing on This PC</strong>, or connect the player to <strong>Line-In / Audio Rig</strong>.</p>
       <p class="note">Watch the meter: if you see <strong>"Input too loud"</strong>, lower your mixer output slightly. If <strong>"Very quiet"</strong>, raise Windows or mixer volume.</p>
       <h3>Windows Audio Trap Checklist</h3>
@@ -144,16 +177,55 @@
         <li>Press <span class="key">Win</span> + <span class="key">P</span> and choose <strong>Extend</strong> (not Duplicate).</li>
         <li>Set Windows display scaling on the output screen to <strong>100%</strong> for exact pixel alignment.</li>
         <li><strong>Same-screen protection:</strong> when Output and Controls share a monitor, Harmonia keeps Output below Controls, forces click-through, and may hide it unless <strong>Allow fullscreen overlay over Control screen</strong> is enabled. Use <span class="key">Ctrl</span>+<span class="key">Shift</span>+<span class="key">H</span> or the tray <strong>Hide Output</strong> action to recover immediately.</li>
-        <li>Click <strong>Show Alignment Guide</strong> to verify edges and corners before your show.</li>
+        <li>Click <strong>Show Alignment Guide</strong> (or <strong>Align Grid</strong>) to verify edges and corners before your show, and use <strong>Redeploy Output</strong> in the top bar if the output canvas was closed or needs a reset.</li>
         <li>Enable <strong>Black Curtain</strong> (in Pro Mode) on dedicated TVs/projectors to hide wallpaper and taskbars behind the visualizer.</li>
-        <li>Use <strong>Simulate Size...</strong> to preview LED ribbon shapes (e.g., <code>128x64</code>, <code>512x64</code>, <code>1080x1920</code>) before hooking up hardware.</li>
-        <li>Personalize with <strong>16 built-in color palettes</strong> (plus Custom pickers), <strong>4 frequency range presets</strong> (<em>Full, Music, Bass, Vocal</em>), and <strong>9 peak/float effects</strong>.</li>
+        <li>Use <strong>Simulate Resolution...</strong> to preview LED ribbon shapes (e.g., <code>128x64</code>, <code>512x64</code>, <code>1080x1920</code>) and click <strong>Apply</strong> to push the simulated bounds straight to the output window.</li>
+        <li>Choose from <strong>57+ audio-reactive presets</strong> across <em>Spectrum</em>, <em>Wave</em>, <em>Geo</em>, <em>Cosmic+</em>, <strong>Crowd / Event VU Meters</strong> (<em>Analog Needle VU</em>, <em>Crowd Roar Thermometer</em>, <em>Dual Stereo LED Ladder</em>, <em>Stadium dB Tachometer</em>, and <em>Hype Overload Pulse</em> with <strong>VU Cal</strong> and <strong>Reset Peak</strong> [<span class="key">R</span>]), <strong>9 Image-Reactive modes</strong> (using your slideshow folder + optional <strong>Auto-Palette Sync</strong> checkbox in <em>Stage Output &amp; Flags</em>), <strong>SPAN / Lab</strong> precision analyzer (up to 16K FFT, M/S overlay, hover crosshair), and optional <strong>MilkDrop</strong> <code>.milk</code> shaders.</li>
+        <li>Personalize with <strong>16 built-in color palettes</strong> (plus Custom &amp; Iris Spectrum pickers), <strong>4 frequency range presets</strong> (<em>Full, Music, Bass, Vocal</em>), and <strong>9 peak/float effects</strong>.</li>
         <li>Optional offline <strong>Desktop Clock</strong> (<em>OFF by default</em>): 5 styles — <em>Minimal Digital, Retro VFD 7-Seg, Clock + Date, Clock + Mini Spec, Analog Minimal</em> — including <strong>Auto (When Quiet)</strong> idle fade-in.</li>
-        <li><strong>Mythic 5-Stage Suite</strong> (<span class="key">Alt</span>+<span class="key">1</span>–<span class="key">5</span>, <span class="key">N</span> = Next): <em>Ismenia</em> (raw signal), <em>Five Sparti</em> (5 gold pillars + crimson spear tips), <em>Concord</em> (dual-decay mirrored tension), <em>Amphisbaena</em> (overload feedback ring &amp; sparks), and <em>Elysium</em> (twin luminous coils) with smooth crossfade and optional Auto Cycle.</li>
-        <li><strong>Background Modes:</strong> keep <em>Transparent</em> (click-through overlay) or true <em>Black (#000000)</em>, or pick optional <em>Slate (#0E1116)</em>, custom <em>Image</em> (built-in offline default or any PNG/JPG/WEBP/BMP), or <em>Chroma Green / Magenta</em>.</li>
+        <li><strong>Mythic 5-Stage Quick Presets</strong> (<span class="key">Alt</span>+<span class="key">1</span>–<span class="key">5</span>, <span class="key">N</span> = Next): <em>I · Ismenia</em>, <em>II · Sparti</em>, <em>III · Concord</em>, <em>IV · Amphisbaena</em>, and <em>V · Elysium</em> with smooth crossfade and optional Auto Cycle. Click <strong>Save Stage</strong> (or right-click any of the 5 stage buttons) to save your current configuration on the fly, rename a slot, or reset it to its Mythic default.</li>
+        <li><strong>Background &amp; Slideshow Modes:</strong> keep <em>Transparent</em> (click-through overlay) or true <em>Black (#000000)</em>, or pick <em>Slate (#0E1116)</em>, single <em>Image</em>, <strong>Folder Slideshow</strong> (with <em>Interval</em>, <em>Shuffle</em>, <em>◀ Prev / Pause / Next ▶</em>, and <em>Crossfade / Slide / Cut</em> transitions), or <em>Chroma Green / Magenta</em>.</li>
       </ul>
     </section>
   </div>
+
+  <section class="card">
+    <h2>3b. Visual Reference</h2>
+    <div class="shot-grid">
+      <figure class="shot-figure">
+        <img src="./screenshots/07-pro-mixer-arithmos.png" alt="Pro Mode Visualizer Arithmos with vertical mixer faders" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Pro Mode · Visualizer Arithmos</strong> — Categorized presets, Iris Spectrum pickers, saveable Mythic 5-Stage Quick Presets, and vertical mixer faders.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/08-display-perainonta.png" alt="Display Perainonta output bounds, slideshow, and clock" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Display · Perainonta</strong> — Output Bounds, Screen Snap, Simulate Resolution, Background Slideshow controls, and Offline Desktop Clock.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/09-crowd-vu-meters.png" alt="Crowd and Event VU Meter presets" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Crowd / Event VU Meters</strong> — Analog Needle VU, Crowd Roar Thermometer, Dual Stereo LED Ladder, and Stadium dB Tachometer.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/10-visualizer-gallery-showcase.png" alt="Cosmic, Retro, and Geometric visualizer presets" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Visualizer Gallery</strong> — Aether Bloom, Synthwave, Solar Flare, and Kaleidoscope running at 60 FPS.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/11-compositor-synthesis.png" alt="Compositor Synthesis 4-layer VJ deck" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Compositor · Synthesis</strong> — 4-layer × 8-column VJ deck, A/B crossfader, FX/masks, and SMPTE cues.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/12-span-lab-analyzer.png" alt="SPAN Lab precision analyzer" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>SPAN / Lab Precision Analyzer</strong> — 16K FFT, +4.5 dB/oct slope, M/S routing, and Hz/Note/dBFS crosshair.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/13-image-reactive-modes.png" alt="9 Image-Reactive visualizer modes" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>9 Image-Reactive Modes</strong> — Beat-Pump, Masked Spectrum, Kaleidoscope Mirror, LED Dot-Matrix, and Parallax.</figcaption>
+      </figure>
+      <figure class="shot-figure">
+        <img src="./screenshots/14-audio-apeiron-mpv.png" alt="Audio Apeiron and MPV controls" onerror="this.closest('figure').style.display='none'">
+        <figcaption><strong>Audio · Apeiron</strong> — WASAPI loopback, <code>mpv</code> + <code>yt-dlp</code> streaming, <code>loudnorm</code>, A–B loop, and <code>.m3u</code> queue.</figcaption>
+      </figure>
+    </div>
+  </section>
 
   <section class="card">
     <h2>4. Modes, Library &amp; Test Signals</h2>
@@ -216,8 +288,10 @@
         <tr><td><span class="key">F</span></td><td>Freeze / unfreeze visuals</td></tr>
         <tr><td><span class="key">T</span></td><td>Toggle Transparent ↔ Solid Black background</td></tr>
         <tr><td><span class="key">1</span> – <span class="key">4</span></td><td>Recall Mood / Preset slots 1–4</td></tr>
+        <tr><td><span class="key">[</span> / <span class="key">]</span></td><td>Previous / Next visualizer or <code>.milk</code> preset</td></tr>
         <tr><td><span class="key">Alt</span>+<span class="key">1</span> – <span class="key">5</span></td><td>Activate Mythic Stages I–V (<em>Ismenia → Elysium</em>)</td></tr>
         <tr><td><span class="key">N</span></td><td>Advance to next Mythic Stage (with smooth crossfade)</td></tr>
+        <tr><td><span class="key">R</span></td><td>Reset Crowd / VU Meter session peak high-score marker</td></tr>
         <tr><td><span class="key">P</span></td><td>Play / Pause local music player</td></tr>
         <tr><td><span class="key">←</span> / <span class="key">→</span></td><td>Previous / Next track (<span class="key">Shift</span> + arrows seeks ±10s)</td></tr>
         <tr><td><span class="key">S</span></td><td>Manual Flash pulse (live performance trigger)</td></tr>
