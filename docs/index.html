@@ -201,7 +201,30 @@
       background: #000000;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 48px rgba(0, 229, 255, 0.08);
     }
-    .hero-shot img { display: block; width: 100%; height: auto; }
+    .hero-shot img,
+    .hero-shot video { display: block; width: 100%; height: auto; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 14.5px;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #38bdf8);
+      color: #041018;
+      box-shadow: 0 8px 26px rgba(0, 229, 255, 0.25);
+    }
+    .btn-ghost {
+      background: rgba(18, 26, 40, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--cyan); }
 
     /* Sections */
     section { padding: 54px 0; }
@@ -333,6 +356,7 @@
         </span>
       </a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="#promo">Promo Reel</a>
         <a href="#features">Features</a>
         <a href="#screenshots">Screenshots</a>
         <a href="./Quick_Start_Guide.html">Quick Start</a>
@@ -353,15 +377,52 @@
           <a class="btn btn-primary" href="https://github.com/jbutrum/harmonia">
             View Source on GitHub
           </a>
+          <a class="btn btn-ghost" href="./Quick_Start_Guide.html">
+            Read Quick Start Manual
+          </a>
         </div>
         <div class="meta-pills">
           <span class="meta-pill">Windows 10 / 11 (64-bit)</span>
-          <span class="meta-pill">USB Portable</span>
+          <span class="meta-pill">C/C++ Engine Room · Python Cockpit</span>
+          <span class="meta-pill">57+ Presets &amp; 9 Image-Reactive Modes</span>
+          <span class="meta-pill">5-Tab Pro Console &amp; VJ Compositor</span>
           <span class="meta-pill">1:1 Physical Pixel dvLED Output</span>
-          <span class="meta-pill">MIT Licensed Source</span>
         </div>
         <div class="hero-shot">
           <img src="./screenshots/01-output-reactive-lyrics.png" alt="Harmonia 1080p visualizer output with audio-reactive lyrics">
+        </div>
+      </div>
+    </section>
+
+    <section id="promo">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-kicker">3-Episode Video Showcase</div>
+          <h2>Harmonia in Motion</h2>
+          <p class="sec-sub">Three quick walkthroughs covering streaming + presets, live layer mixing, and pro show control.</p>
+        </div>
+        <div class="hero-shot" style="margin-bottom: 18px;">
+          <video controls muted loop playsinline preload="metadata" poster="./screenshots/10-visualizer-gallery-showcase.png">
+            <source src="./media/harmonia-promo.mp4" type="video/mp4">
+            Your browser does not support HTML5 video.
+          </video>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-badge">Episode 1 · Core &amp; Streaming</span>
+            <h3>Paste a Link, Watch the Frequencies</h3>
+            <p>Drop <code>mpv</code> + <code>yt-dlp</code> into <code>bin\MPV\</code>, paste any URL with <code>Ctrl+V</code>, and drive the new 3-column preset grid, 8-band color picker, and vertical fader dock live over WASAPI loopback.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">Episode 2 · Phase 2 Compositor</span>
+            <h3>Mixing, Precision &amp; Live Layers</h3>
+            <p>Inspect mixes on the 16K-FFT <strong>SPAN / Lab</strong> analyzer with M/S overlay, then fire 4-layer × 8-column VJ scenes, drag-and-drop FX/masks, and glide the A/B crossfader on beat.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">Episode 3 · Phase 3 Pro Tooling</span>
+            <h3>Pro Show Control &amp; Offline Export</h3>
+            <p>Run hardware-accelerated <code>libprojectM-4.1.8</code> <code>.milk</code> shaders behind synced lyrics, lock cues to <code>HH:MM:SS:FF</code> SMPTE/LTC timecode, and export 60 fps <code>.mp4</code> reels via <code>ffmpeg.exe</code>.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -393,6 +454,16 @@
             <span class="card-badge">Classic Library Browser</span>
             <h3>Genre, Artist &amp; Album Facets + Album Grid</h3>
             <p>Browse large collections offline with SQLite indexing, <code>Has Lyrics (LRC)</code> filtering, cover art thumbnails, List &amp; Album Grid views, and a non-destructive Up Next queue.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">57+ Modular Presets</span>
+            <h3>Button-Grid Gallery, 9 Image Modes &amp; Crowd VU</h3>
+            <p>Pick presets from a zero-scroll 3-column button grid across Spectrum, Wave, Geo, Cosmic/Retro, <strong>5 Crowd VU Meters</strong>, <strong>9 Image-Reactive</strong> modes, <strong>SPAN / Lab</strong>, and <strong>MilkDrop</strong>, paired with an upgraded 8-band color picker.</p>
+          </article>
+          <article class="card">
+            <span class="card-badge">5-Tab Pro Console &amp; Optional .\bin\</span>
+            <h3>Arithmos · Perainonta · Attunements · Apeiron · Synthesis</h3>
+            <p>Vertical mixer faders in <code>Arithmos</code>, multi-monitor slideshows in <code>Perainonta</code>, hotkey cards in <code>Attunements</code>, <code>bin\MPV\</code> streaming in <code>Apeiron</code>, and 4-layer VJ compositing in <code>Synthesis</code>—plus optional <code>bin\libprojectM-4.1.8\</code> and <code>bin\ffmpeg-9.1\</code>.</p>
           </article>
         </div>
       </div>
@@ -432,6 +503,34 @@
             <figcaption class="shot-cap">
               <strong>Transparent Click-Through Overlay</strong>
               <span>Clean per-pixel alpha edges with zero black box artifacts</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Pro Mode · Visualizer Arithmos — Vertical Mixer Faders, Iris Spectrum &amp; Saveable Mythic Quick Presets">
+            <img src="./screenshots/07-pro-mixer-arithmos.png" alt="Pro Mode Visualizer Arithmos with vertical mixer faders">
+            <figcaption class="shot-cap">
+              <strong>Pro Mixer &amp; Mythic Quick Presets</strong>
+              <span>Vertical fader deck, Iris Spectrum pickers, and save-on-the-fly stages</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Display · Perainonta — Multi-Monitor Bounds, Simulate Resolution, Slideshow &amp; Desktop Clock">
+            <img src="./screenshots/08-display-perainonta.png" alt="Display Perainonta output bounds, slideshow, and clock">
+            <figcaption class="shot-cap">
+              <strong>Display · Perainonta</strong>
+              <span>Screen Snap, Simulate Resolution, Background Slideshow, and Desktop Clock</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Crowd &amp; Event VU Meters — Analog Needle VU, Crowd Roar Thermometer, Dual Stereo LED Ladder &amp; Stadium dB Tachometer">
+            <img src="./screenshots/09-crowd-vu-meters.png" alt="Crowd and Event VU Meter presets">
+            <figcaption class="shot-cap">
+              <strong>Crowd / Event VU Meters</strong>
+              <span>High-contrast meters with calibration offset and resettable peak hold</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-card" data-cap="Visualizer Gallery — Aether Bloom, Synthwave, Solar Flare &amp; Kaleidoscope">
+            <img src="./screenshots/10-visualizer-gallery-showcase.png" alt="Cosmic, Retro, and Geometric visualizer presets">
+            <figcaption class="shot-cap">
+              <strong>47+ Visualizer Gallery</strong>
+              <span>Ambient, Cosmic, Retro, Playful, and Geometric presets at 60 FPS</span>
             </figcaption>
           </figure>
           <figure class="shot-card wide" data-cap="1920×128 Wide dvLED Ribbon — Backing Pill EQ">

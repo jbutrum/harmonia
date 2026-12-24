@@ -1,17 +1,29 @@
 # Harmonia
 
-Harmonia is an offline, portable Windows audio visualizer and local music player for projectors, TVs, classrooms, stages, and dvLED walls.
+Harmonia is an offline, portable Windows audio visualizer, local music player, precision frequency meter, and lightweight VJ console for projectors, TVs, classrooms, stages, and dvLED walls.
+
+Built on a **C/C++ Engine Room, Python Cockpit** architecture, Harmonia keeps UI, presets, and show orchestration in Python while delegating heavy real-time decoding, shader rendering, and offline video export to optional drop-in C/C++ binaries in `.\bin\` (gitignored):
+
+- `bin\MPV\` — `mpv.exe` + `yt-dlp.exe` for optional web video/audio streaming, `.m3u` playlists, A–B looping, speed control, and `loudnorm` filtering via JSON IPC
+- `bin\libprojectM-4.1.8\` — hardware-accelerated `.milk` MilkDrop shader engine + presets
+- `bin\ffmpeg-9.1\` / `bin\` — optional `ffmpeg.exe` for deterministic offline `.mp4` frame-capture export
+
+*(Harmonia launches and plays local files cleanly even when `.\bin\` is empty—zero Python or external binaries are required in the compiled executable.)*
 
 ## Highlights
 
-- 100% offline: no cloud APIs, metadata lookups, telemetry, or first-run downloads
-- Portable Windows app that runs from a folder or USB drive
-- dvLED discipline: 1:1 physical pixel output, PassThrough DPI scaling, true black, click-through overlay, same-screen safe stacking, and a software master dimmer
-- Live input: native PyAudioWPatch WASAPI loopback for speakers, headphones, and optical S/PDIF output, plus microphone and Line-In/USB rigs (no VB-CABLE required)
-- Built-In Library: searchable local/NAS collection, genre/artist/album facets, list/grid views, and a non-destructive queue
-- Studio lyrics: sidecar `.lrc` playback, Enhanced-LRC word timing, preview, alignment, offset, strict `Auto-Show When Present` (OFF default), and seven optional reactive text styles
-- Easy, Studio, and Pro experience modes
-- Vertical/portable mixer-style controls, presets, Mythic 5-stage visuals, transparent or solid output backgrounds
+- **100% offline & portable:** no cloud APIs, metadata lookups, telemetry, or first-run downloads; runs from a folder or USB drive
+- **dvLED discipline:** 1:1 physical pixel output, PassThrough DPI scaling, true `#000000` black, click-through overlay (`Aphanēs`), same-screen safe stacking, and a software master dimmer (`5–100%`)
+- **Live input + local player:** native `PyAudioWPatch` WASAPI loopback for speakers, headphones, and optical S/PDIF output, plus microphone/Line-In rigs (no VB-CABLE required) alongside `miniaudio` / WMF local playback
+- **Built-In Library:** searchable local/NAS collection, genre/artist/album facets, list/grid views, and a non-destructive queue
+- **Studio lyrics:** sidecar `.lrc` playback, Enhanced-LRC word timing, static live sample preview, alignment, offset, strict `Auto-Show When Present` (OFF default), and reactive text styles
+- **Easy, Studio, and 5-tab Pro Mode:**
+  - `Visualizer · Arithmos` — 3-column **button-grid preset picker** (57+ gallery presets including **9 Image-Reactive** modes, **5 Crowd / Event VU Meters**, **SPAN / Lab** precision analyzer, and **MilkDrop** `.milk`), upgraded **8-band color picker** (quick swatches, hex/live preview, `Save`/`Reset`/`Random`/`Auto`, right-click/`Shift+Click` copy/paste), save-on-the-fly Mythic 5-Stage Quick Presets, and a **vertical mixer fader** bottom dock
+  - `Display · Perainonta` — multi-monitor bounds, `Screen Snap`, `Simulate Resolution`, background slideshows, blackout modes, and Desktop Clock
+  - `Presets · Attunements` — hotkey preset cards (`1–4`) and lyric-style recall
+  - `Audio · Apeiron` — WASAPI loopback/mic routing, `mpv` + `yt-dlp` stream controls (`loudnorm`, A–B loop, speed), and `.m3u` queue builder
+  - `Compositor · Synthesis` — 4-Layer × 8-Column VJ deck, horizontal A/B crossfader, drag-and-drop FX/masks, BPM clock, and SMPTE/LTC timecode cues
+- **Hardware-console control layout:** vertical mixer faders for primary level/mix throws in `Arithmos`, paired with horizontal sliders for secondary trims, FX, A/B crossfader, and timeline scrubbing
 
 ## Screenshots
 
@@ -21,6 +33,8 @@ Harmonia is an offline, portable Windows audio visualizer and local music player
 | --- | --- |
 | ![Studio Mode reactive lyrics controls](docs/screenshots/02-studio-mode.png) | ![Harmonia Library browser with sidebar and Genre, Artist, Album facets](docs/screenshots/03-library-facets.png) |
 | ![Library Album Grid view](docs/screenshots/04-library-album-grid.png) | ![Transparent overlay over neutral backdrop](docs/screenshots/06-transparent-overlay.png) |
+| ![Pro Mode Visualizer Arithmos vertical mixer](docs/screenshots/07-pro-mixer-arithmos.png) | ![Display Perainonta bounds and slideshow](docs/screenshots/08-display-perainonta.png) |
+| ![Crowd and Event VU Meters](docs/screenshots/09-crowd-vu-meters.png) | ![Visualizer Gallery showcase](docs/screenshots/10-visualizer-gallery-showcase.png) |
 
 ![Wide 1920x128 ribbon layout with Backing Pill EQ](docs/screenshots/05-wide-ribbon-banner.png)
 
