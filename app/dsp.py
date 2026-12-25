@@ -746,3 +746,131 @@ class DspEngine:
             self.peaks[self.peaks < 1e-4] = 0.0
             self.peak_alpha = np.where(self.peaks > 0.002, 1.0, 0.0).astype(np.float32)
             self.peak_trails.fill(0.0)
+
+
+_NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+
+def hz_to_note_name(hz: float) -> str:
+    """Convert frequency in Hz to nearest musical note name (e.g. 440 -> A4)."""
+    if hz <= 15.0:
+        return "--"
+    midi = int(round(69.0 + 12.0 * np.log2(hz / 440.0)))
+    note = _NOTE_NAMES[midi % 12]
+    octave = (midi // 12) - 1
+    return f"{note}{octave}"
+
+
+class PrecisionSpectrumProcessor:
+    """High-resolution SPAN-style FFT analyzer (1024..16384, Hann/Blackman-Harris, slope, M/S, holds)."""
+
+    def __init__(self, num_points: int = 256) -> None:
+        self.num_points = max(64, int(num_points))
+        self.freqs_hz = np.geomspace(20.0, 20000.0, self.num_points, dtype=np.float32)
+        self._window_cache: dict[tuple[int, str], np.ndarray] = {}
+        self.rms_primary_db = np.full(self.num_points, -90.0, dtype=np.float32)
+        self.rms_secondary_db = np.full(self.num_points, -90.0, dtype=np.float32)
+        self.peak_hold_db = np.full(self.num_points, -90.0, dtype=np.float32)
+        self.avg_ref_db = np.full(self.num_points, -90.0, dtype=np.float32)
+        self._avg_count = 0
+
+    def reset_peak_hold(self) -> None:
+        self.peak_hold_db.fill(-90.0)
+        self.avg_ref_db.fill(-90.0)
+        self._avg_count = 0
+
+    def _get_window(self, fft_size: int, kind: str) -> np.ndarray:
+        key = (fft_size, kind)
+        win = self._window_cache.get(key)
+        if win is None:
+            if kind == "blackman_harris":
+                n = np.arange(fft_size, dtype=np.float64)
+                a0, a1, a2, a3 = 0.35875, 0.48829, 0.14128, 0.01168
+                p = 2.0 * np.pi * n / float(max(1, fft_size - 1))
+                w = a0 - a1 * np.cos(p) + a2 * np.cos(2.0 * p) - a3 * np.cos(3.0 * p)
+            else:
+                w = np.hanning(fft_size)
+            norm = float(np.sum(w)) * 0.5
+            win = (w / max(1e-9, norm)).astype(np.float32)
+            self._window_cache[key] = win
+        return win
+
+    def _compute_log_db(self, sig: np.ndarray, sample_rate: int, fft_size: int, window_kind: str, slope_db: float) -> np.ndarray:
+        if sig.size < fft_size:
+            buf = np.zeros(fft_size, dtype=np.float32)
+            if sig.size > 0:
+                buf[-sig.size:] = sig
+        else:
+            buf = sig[-fft_size:]
+        win = self._get_window(fft_size, window_kind)
+        mag = np.abs(np.fft.rfft(buf * win))
+        bin_freqs = np.fft.rfftfreq(fft_size, d=1.0 / float(max(8000, sample_rate)))
+        interp_mag = np.interp(self.freqs_hz, bin_freqs, mag, left=1e-7, right=1e-7)
+        db = 20.0 * np.log10(np.maximum(1e-6, interp_mag))
+        if abs(slope_db) > 1e-4:
+            db = db + float(slope_db) * np.log2(self.freqs_hz / 1000.0)
+        return np.clip(db, -90.0, 0.0).astype(np.float32)
+
+    def process(
+        self,
+        mono_or_l: np.ndarray,
+        sample_rate: int,
+        dt: float,
+        fft_size: int = 4096,
+        window_kind: str = "hann",
+        slope_db: float = 4.5,
+        channel_mode: str = "Sum",
+        smoothing: float = 0.65,
+        avg_window: str = "5s",
+        right_ch: np.ndarray | None = None,
+    ) -> dict:
+        n_fft = fft_size if fft_size in (1024, 2048, 4096, 8192, 16384) else 4096
+        ch_l = np.asarray(mono_or_l, dtype=np.float32).reshape(-1)
+        ch_r = ch_l if right_ch is None else np.asarray(right_ch, dtype=np.float32).reshape(-1)
+
+        if channel_mode == "L/R":
+            raw_p = self._compute_log_db(ch_l, sample_rate, n_fft, window_kind, slope_db)
+            raw_s = self._compute_log_db(ch_r, sample_rate, n_fft, window_kind, slope_db)
+        elif channel_mode == "M/S":
+            mid = 0.5 * (ch_l + ch_r)
+            side = 0.5 * (ch_l - ch_r)
+            raw_p = self._compute_log_db(mid, sample_rate, n_fft, window_kind, slope_db)
+            raw_s = self._compute_log_db(side, sample_rate, n_fft, window_kind, slope_db)
+        else:
+            sum_sig = 0.5 * (ch_l + ch_r)
+            raw_p = self._compute_log_db(sum_sig, sample_rate, n_fft, window_kind, slope_db)
+            raw_s = None
+
+        alpha = max(0.0, min(0.95, float(smoothing)))
+        self.rms_primary_db = (alpha * self.rms_primary_db + (1.0 - alpha) * raw_p).astype(np.float32)
+        if raw_s is not None:
+            self.rms_secondary_db = (alpha * self.rms_secondary_db + (1.0 - alpha) * raw_s).astype(np.float32)
+        else:
+            self.rms_secondary_db.fill(-90.0)
+
+        self.peak_hold_db = np.maximum(self.peak_hold_db, self.rms_primary_db)
+
+        if avg_window == "Inf":
+            self._avg_count += 1
+            w_avg = 1.0 / float(self._avg_count)
+            self.avg_ref_db = ((1.0 - w_avg) * self.avg_ref_db + w_avg * self.rms_primary_db).astype(np.float32)
+        else:
+            tau = 2.0 if avg_window == "2s" else 5.0
+            a_avg = float(np.exp(-max(0.001, dt) / tau))
+            self.avg_ref_db = (a_avg * self.avg_ref_db + (1.0 - a_avg) * self.rms_primary_db).astype(np.float32)
+
+        pk_idx = int(np.argmax(self.rms_primary_db))
+        pk_hz = float(self.freqs_hz[pk_idx])
+        pk_db = float(self.rms_primary_db[pk_idx])
+
+        return {
+            "freqs_hz": self.freqs_hz,
+            "primary_db": self.rms_primary_db.copy(),
+            "secondary_db": self.rms_secondary_db.copy() if raw_s is not None else None,
+            "peak_hold_db": self.peak_hold_db.copy(),
+            "avg_ref_db": self.avg_ref_db.copy(),
+            "channel_mode": channel_mode,
+            "peak_hz": pk_hz,
+            "peak_note": hz_to_note_name(pk_hz),
+            "peak_db": pk_db,
+        }

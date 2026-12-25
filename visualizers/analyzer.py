@@ -26,6 +26,13 @@ class AudioFrame:
     phase: float = 0.0
     dt: float = 1.0 / 60.0
     audio_active: bool = False
+    rms_db: float = -60.0
+    peak_db: float = -60.0
+    session_peak_db: float = -60.0
+    vu_norm: float = 0.0
+    vu_peak_norm: float = 0.0
+    vu_session_norm: float = 0.0
+    span_data: dict | None = None
 
 
 def _resample_1d(arr: np.ndarray, target_len: int) -> np.ndarray:
@@ -47,11 +54,20 @@ class AudioFrameAnalyzer:
         self._ring = np.zeros((self.history_rows, self.spec_bins), dtype=np.float32)
         self._ordered = np.zeros((self.history_rows, self.spec_bins), dtype=np.float32)
         self._write_idx = 0
+        self._vu_rms_db = -60.0
+        self._vu_peak_db = -60.0
+        self._session_peak_db = -60.0
 
     def reset(self) -> None:
         self._ring.fill(0.0)
         self._ordered.fill(0.0)
         self._write_idx = 0
+        self._vu_rms_db = -60.0
+        self._vu_peak_db = -60.0
+        self._session_peak_db = -60.0
+
+    def reset_session_peak(self) -> None:
+        self._session_peak_db = -60.0
 
     def build_frame(
         self,
@@ -68,6 +84,7 @@ class AudioFrameAnalyzer:
         dt: float = 1.0 / 60.0,
         audio_active: bool = False,
         freeze: bool = False,
+        vu_cal_db: float = 0.0,
     ) -> AudioFrame:
         spec = np.asarray(spectrum, dtype=np.float32)
         pk = np.asarray(peaks, dtype=np.float32)
@@ -103,6 +120,33 @@ class AudioFrameAnalyzer:
             "high": max(0.0, min(1.0, b_high)),
         }
 
+        if not freeze:
+            if raw_wf.size > 0:
+                rms_lin = float(np.sqrt(np.mean(np.square(raw_wf))))
+                pk_lin = float(np.max(np.abs(raw_wf)))
+            else:
+                rms_lin = float(np.mean(spec)) if spec.size else 0.0
+                pk_lin = float(np.max(spec)) if spec.size else 0.0
+            cur_rms_db = 20.0 * float(np.log10(max(rms_lin, 1e-3))) + float(vu_cal_db)
+            cur_peak_db = 20.0 * float(np.log10(max(pk_lin, 1e-3))) + float(vu_cal_db)
+            cur_rms_db = max(-60.0, min(6.0, cur_rms_db))
+            cur_peak_db = max(-60.0, min(6.0, cur_peak_db))
+            # Smooth ballistic damping for needle/meter readability
+            if cur_rms_db >= self._vu_rms_db:
+                self._vu_rms_db += (cur_rms_db - self._vu_rms_db) * min(1.0, dt * 16.0)
+            else:
+                self._vu_rms_db += (cur_rms_db - self._vu_rms_db) * min(1.0, dt * 6.0)
+            if cur_peak_db >= self._vu_peak_db:
+                self._vu_peak_db = cur_peak_db
+            else:
+                self._vu_peak_db = max(cur_peak_db, self._vu_peak_db - dt * 14.0)
+            if cur_peak_db > self._session_peak_db:
+                self._session_peak_db = cur_peak_db
+
+        def _db_to_norm(db_val: float) -> float:
+            # Map -40 dB .. +3 dB -> 0.0 .. 1.0 (0 dB = ~0.93, -3 dB = ~0.86)
+            return max(0.0, min(1.0, (db_val + 40.0) / 43.0))
+
         return AudioFrame(
             spectrum=spec,
             peaks=pk,
@@ -116,4 +160,10 @@ class AudioFrameAnalyzer:
             phase=float(phase),
             dt=max(0.0, float(dt)),
             audio_active=bool(audio_active),
+            rms_db=self._vu_rms_db,
+            peak_db=self._vu_peak_db,
+            session_peak_db=self._session_peak_db,
+            vu_norm=_db_to_norm(self._vu_rms_db),
+            vu_peak_norm=_db_to_norm(self._vu_peak_db),
+            vu_session_norm=_db_to_norm(self._session_peak_db),
         )

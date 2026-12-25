@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 
 from app.ui_skins import DEFAULT_UI_SKIN, UI_SKIN_COLORS
@@ -717,11 +717,19 @@ def _build_scaled_qss(m: dict[str, int], skin: str = DEFAULT_UI_SKIN) -> str:
             border-radius: {m['slider_groove'] // 2}px;
         }}
         QSlider::handle:vertical {{
-            background: #E8EEF5;
+            background: qlineargradient(
+                x1:0, y1:0, x2:0, y2:1,
+                stop:0.0 #F3F7FC,
+                stop:0.42 #C2D0E0,
+                stop:0.48 #080B12,
+                stop:0.52 #080B12,
+                stop:0.58 #C2D0E0,
+                stop:1.0 #E8EEF5
+            );
             border: 2px solid #00E5FF;
-            height: {m['slider_handle']}px;
-            margin: 0 {m['slider_handle_margin']}px;
-            border-radius: {m['slider_handle_r']}px;
+            height: {max(12, int(round(m['slider_handle'] * 0.72)))}px;
+            margin: 0 -{max(8, int(round(m['slider_handle'] * 0.55)))}px;
+            border-radius: 4px;
         }}
         QSlider::add-page:vertical {{
             background: qlineargradient(x1:0, y1:1, x2:0, y2:0, stop:0 #00E5FF, stop:1 #E0249A);
@@ -733,6 +741,14 @@ def _build_scaled_qss(m: dict[str, int], skin: str = DEFAULT_UI_SKIN) -> str:
         }}
         QSlider::add-page:vertical:disabled {{
             background: #253042;
+        }}
+        QDial {{
+            background-color: #141B27;
+            color: #00E5FF;
+        }}
+        QDial:disabled {{
+            background-color: #080B12;
+            color: #3C5373;
         }}
         QProgressBar#signalMeter {{
             background-color: #080B12;
@@ -753,3 +769,27 @@ def _build_scaled_qss(m: dict[str, int], skin: str = DEFAULT_UI_SKIN) -> str:
         lambda match: colors.get(match.group().upper(), match.group()),
         qss,
     )
+
+
+class _DoubleClickResetFilter(QObject):
+    def __init__(self, target, default_value: int) -> None:
+        super().__init__(target)
+        self._target = target
+        self._default_value = int(default_value)
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self._target and event.type() == QEvent.Type.MouseButtonDblClick:
+            if self._target.isEnabled():
+                self._target.setValue(self._default_value)
+                return True
+        return super().eventFilter(obj, event)
+
+
+def install_double_click_reset(widget, default_value: int) -> None:
+    """Install double-click-to-default reset on any QSlider or QDial."""
+    if widget is None:
+        return
+    widget.setProperty("harmonia_default", int(default_value))
+    flt = _DoubleClickResetFilter(widget, int(default_value))
+    widget._dbl_reset_filter = flt
+    widget.installEventFilter(flt)

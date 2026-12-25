@@ -11,6 +11,7 @@ from typing import Any
 
 from app.ontology import STARTER_PRESET_META, UI_LABEL_STYLES
 from app.palettes import PALETTE_NAMES, normalize_hex, resolve_palette_key
+from app.thesauros import thesauros_images
 from app.ui_skins import DEFAULT_UI_SKIN, UI_SKIN_NAMES
 from visualizers.presets import preset_names
 
@@ -95,6 +96,14 @@ BG_IMAGE_FIT_LABELS: dict[str, str] = {
     "cover": "Fill (Cover)",
     "contain": "Fit (Letterbox)",
     "stretch": "Stretch",
+}
+
+BG_SLIDESHOW_TRANSITIONS: list[str] = ["cut", "crossfade", "slide_left", "zoom"]
+BG_SLIDESHOW_TRANSITION_LABELS: dict[str, str] = {
+    "cut": "Cut (Instant)",
+    "crossfade": "Crossfade",
+    "slide_left": "Slide Left",
+    "zoom": "Zoom Fade",
 }
 
 MYTHIC_STAGES: list[dict[str, Any]] = [
@@ -613,10 +622,32 @@ class AppState:
     bg_image_dim: float = 0.65  # 0.05..1.0 brightness multiplier on Image background
     bg_slideshow_interval_sec: int = 10  # 2..300 seconds per slide when bg_image_path is a folder
     bg_slideshow_shuffle: bool = False
+    bg_slideshow_paused: bool = False
+    bg_slideshow_transition: str = "crossfade"  # "cut" | "crossfade" | "slide_left" | "zoom"
+    bg_slideshow_transition_sec: float = 0.8  # 0.2..3.0 seconds per slide transition
     stage_crossfade_sec: float = 0.8  # 0.0..3.0 smooth foreground crossfade on mode change
     stage_auto_cycle: bool = False  # Cycle Mythic Stages I -> V automatically
     stage_cycle_sec: int = 30  # 5..300 seconds per stage when Auto Cycle is ON
     overload_threshold: float = 0.72  # 0.35..0.98 threshold for Stage IV Amphisbaena
+    vu_cal_db: float = 0.0  # -24.0..+24.0 dB calibration offset for Crowd / VU Meters
+    img_beat_zoom: float = 0.50  # 0.0..1.0 Beat Zoom intensity for Image-Reactive presets
+    img_glitch_amount: float = 0.50  # 0.0..1.0 Glitch / Slice amount for Image-Reactive presets
+    img_mask_mode: str = "Bars"  # "Bars" | "Sunburst" | "Rings" for Image-Masked Spectrum
+    img_auto_palette: bool = False  # Sample dominant colors from active image for visualizer palette
+    span_fft_size: int = 4096  # 1024 | 2048 | 4096 | 8192 | 16384
+    span_window: str = "hann"  # "hann" | "blackman_harris"
+    span_slope_db: float = 4.5  # 0.0 | 3.0 | 4.5 dB/oct
+    span_channel_mode: str = "Sum"  # "Sum" | "L/R" | "M/S"
+    span_smoothing: float = 0.65  # 0.0..0.95
+    span_show_peak_hold: bool = True
+    span_show_avg: bool = True
+    span_avg_window: str = "5s"  # "2s" | "5s" | "Inf"
+    span_backdrop: bool = True
+    milk_preset_folder: str = ""  # Optional .milk preset folder (empty = auto-discover bin\libprojectM-4.1.8\presets)
+    milk_soft_cut_sec: float = 3.0
+    milk_fps_cap: int = 60
+    milk_locked: bool = False
+    milk_auto_advance_sec: int = 30
     click_through: bool = True
     allow_fullscreen_overlay_on_control_screen: bool = False
     blackout_hides_bg: bool = False
@@ -624,6 +655,7 @@ class AppState:
     ui_label_style: str = "technical"  # "technical" | "bilingual" | "classical"
     ui_experience_mode: str = "easy"  # "easy" | "pro"
     ui_skin: str = DEFAULT_UI_SKIN
+    custom_logo_path: str = ""  # Optional user-swappable 1:1 PNG/SVG brand logo (empty = Resonant Clasp)
     setup_completed: bool = False
     ui_scale: float = 1.25  # 1.0 | 1.25 | 1.5 | 1.75 (ControlWindow only; OutputWindow stays 1:1)
     control_w: int = 0
@@ -866,11 +898,48 @@ def clamp_state(state: AppState) -> AppState:
     state.bg_image_dim = max(0.05, min(1.0, float(state.bg_image_dim)))
     state.bg_slideshow_interval_sec = max(2, min(300, int(state.bg_slideshow_interval_sec)))
     state.bg_slideshow_shuffle = bool(state.bg_slideshow_shuffle)
+    state.bg_slideshow_paused = bool(state.bg_slideshow_paused)
+    if state.bg_slideshow_transition not in BG_SLIDESHOW_TRANSITIONS:
+        state.bg_slideshow_transition = "crossfade"
+    state.bg_slideshow_transition_sec = max(0.2, min(3.0, float(state.bg_slideshow_transition_sec)))
     state.stage_crossfade_sec = max(0.0, min(3.0, float(state.stage_crossfade_sec)))
     state.stage_auto_cycle = bool(state.stage_auto_cycle)
     state.stage_cycle_sec = max(5, min(300, int(state.stage_cycle_sec)))
     state.overload_threshold = max(0.35, min(0.98, float(state.overload_threshold)))
+    state.vu_cal_db = max(-24.0, min(24.0, float(state.vu_cal_db)))
+    state.img_beat_zoom = max(0.0, min(1.0, float(state.img_beat_zoom)))
+    state.img_glitch_amount = max(0.0, min(1.0, float(state.img_glitch_amount)))
+    if state.img_mask_mode not in ("Bars", "Sunburst", "Rings"):
+        state.img_mask_mode = "Bars"
+    state.img_auto_palette = bool(state.img_auto_palette)
+    if int(state.span_fft_size) not in (1024, 2048, 4096, 8192, 16384):
+        state.span_fft_size = 4096
+    else:
+        state.span_fft_size = int(state.span_fft_size)
+    if state.span_window not in ("hann", "blackman_harris"):
+        state.span_window = "hann"
+    if float(state.span_slope_db) not in (0.0, 3.0, 4.5):
+        state.span_slope_db = 4.5
+    else:
+        state.span_slope_db = float(state.span_slope_db)
+    if state.span_channel_mode not in ("Sum", "L/R", "M/S"):
+        state.span_channel_mode = "Sum"
+    state.span_smoothing = max(0.0, min(0.95, float(state.span_smoothing)))
+    state.span_show_peak_hold = bool(state.span_show_peak_hold)
+    state.span_show_avg = bool(state.span_show_avg)
+    if state.span_avg_window not in ("2s", "5s", "Inf"):
+        state.span_avg_window = "5s"
+    state.span_backdrop = bool(state.span_backdrop)
+    state.milk_preset_folder = str(state.milk_preset_folder or "").strip()
+    state.milk_soft_cut_sec = max(0.0, min(10.0, float(state.milk_soft_cut_sec)))
+    if int(state.milk_fps_cap) not in (24, 30, 60, 120):
+        state.milk_fps_cap = 60
+    else:
+        state.milk_fps_cap = int(state.milk_fps_cap)
+    state.milk_locked = bool(state.milk_locked)
+    state.milk_auto_advance_sec = max(0, min(300, int(state.milk_auto_advance_sec)))
     state.show_emblem_watermark = bool(state.show_emblem_watermark)
+    state.custom_logo_path = str(state.custom_logo_path or "").strip()
     state.click_through = _strict_bool(state.click_through, True)
     state.allow_fullscreen_overlay_on_control_screen = _strict_bool(
         state.allow_fullscreen_overlay_on_control_screen, False
@@ -1380,6 +1449,11 @@ def list_bg_slideshow_images(raw: str, app_root: Path | None, default_asset: Pat
                 return [cand]
         except OSError:
             pass
+    if not str(raw or "").strip():
+        # Nothing chosen: this drive's Thesauros art, then the built-in picture.
+        art = thesauros_images(app_root)
+        if art:
+            return art
     if default_asset is not None:
         try:
             if default_asset.is_file():

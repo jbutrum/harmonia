@@ -43,12 +43,12 @@ class SkinTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def test_five_distinct_skins_at_every_scale(self) -> None:
-        self.assertEqual(len(UI_SKIN_NAMES), 5)
+        self.assertEqual(len(UI_SKIN_NAMES), 6)
         self.assertEqual(set(UI_SKIN_NAMES), set(UI_SKIN_COLORS))
         for scale in UI_SCALE_PRESETS:
             metrics = _ui_metrics(scale)
             styles = [_build_scaled_qss(metrics, key) for key in UI_SKIN_NAMES]
-            self.assertEqual(len(set(styles)), 5)
+            self.assertEqual(len(set(styles)), 6)
             self.assertEqual(styles[0], _build_scaled_qss(metrics))
             for style in styles:
                 self.assertIn(f"font-size: {metrics['font_base']}px", style)

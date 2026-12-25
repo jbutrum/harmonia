@@ -37,11 +37,15 @@ from PySide6.QtWidgets import (
 )
 
 from app.assets import MythicAssetLoader, get_asset_loader
+from app.bpm import BpmClock, BpmSnapshot
+from app.compositor import CompositorEngine
+from app.dsp import PrecisionSpectrumProcessor
+from visualizers.presets.image_reactive import get_active_image_and_stops
 from app.lyrics import LyricSnapshot
 from app.palettes import sample_custom_gradient, sample_custom_stops, sample_hex_color, sample_palette
 from app.state import AppState, list_bg_slideshow_images, resolve_bg_image_path
 from visualizers.analyzer import AudioFrame, AudioFrameAnalyzer
-from visualizers.presets import get_preset
+from visualizers.presets import PRESET_CATEGORIES, get_preset
 
 
 SIMULATOR_PRESETS: tuple[tuple[str, int, int], ...] = (
@@ -298,6 +302,8 @@ class OutputWindow(QWidget):
         self.state = state
         self._app_root = app_root
         self._default_bg_path = default_bg_path
+        setattr(state, "_runtime_app_root", app_root)
+        setattr(state, "_runtime_default_bg", default_bg_path)
         self._asset_loader = asset_loader if asset_loader is not None else get_asset_loader(app_root)
         self._mythic_pack = (
             mythic_pack
@@ -311,6 +317,9 @@ class OutputWindow(QWidget):
         self._bg_slide_index: int = 0
         self._bg_slide_last_t: float = time.monotonic()
         self._bg_slide_dir_key: tuple[str, bool] | None = None
+        self._bg_slide_prev_img: QImage | None = None
+        self._bg_slide_trans_t0: float = 0.0
+        self._bg_slide_trans_active: bool = False
         self._levels = np.zeros(max(5, state.bands), dtype=np.float32)
         self._levels_slow = np.zeros(max(5, state.bands), dtype=np.float32)
         self._peaks = np.zeros(max(5, state.bands), dtype=np.float32)
@@ -328,6 +337,12 @@ class OutputWindow(QWidget):
         self._last_phase_t = time.monotonic()
         self._frame_analyzer = AudioFrameAnalyzer()
         self._audio_frame: AudioFrame | None = None
+        self._span_processor = PrecisionSpectrumProcessor()
+        self._ring_buffer = None
+        self.bpm_clock = BpmClock()
+        self._bpm_snapshot: BpmSnapshot = self.bpm_clock.snapshot()
+        self.compositor = CompositorEngine()
+        self.setMouseTracking(True)
 
         # Preallocated spark particle pool for Stage IV Amphisbaena (x, y, vx, vy, life)
         self._sparks = np.zeros((64, 5), dtype=np.float32)
@@ -532,12 +547,37 @@ class OutputWindow(QWidget):
         self._bg_slide_last_t = time.monotonic()
         self._bg_slide_dir_key = key
 
+    def _trigger_slide_transition(self, now: float) -> None:
+        if self.state.bg_slideshow_transition != "cut" and self._bg_cache_img is not None:
+            self._bg_slide_prev_img = self._bg_cache_img
+            self._bg_slide_trans_t0 = float(now)
+            self._bg_slide_trans_active = True
+        else:
+            self._bg_slide_prev_img = None
+            self._bg_slide_trans_active = False
+
+    def tick_image_slideshow(self, now: float | None = None) -> None:
+        """Advance slideshow index when Image-Reactive presets run over Transparent/non-Image backgrounds."""
+        cur_t = time.monotonic() if now is None else float(now)
+        self._sync_slideshow_list()
+        if (
+            len(self._bg_slide_paths) > 1
+            and not self.state.bg_slideshow_paused
+            and (cur_t - self._bg_slide_last_t) >= float(max(2, self.state.bg_slideshow_interval_sec))
+        ):
+            self._bg_slide_index = (self._bg_slide_index + 1) % len(self._bg_slide_paths)
+            setattr(self.state, "_runtime_slide_index", self._bg_slide_index)
+            self._bg_slide_last_t = cur_t
+
     def advance_slideshow(self, step: int = 1, now: float | None = None) -> None:
         """Advance to the next (or previous) slideshow image immediately."""
         self._sync_slideshow_list()
         if len(self._bg_slide_paths) > 1:
+            cur_t = time.monotonic() if now is None else float(now)
+            self._trigger_slide_transition(cur_t)
             self._bg_slide_index = (self._bg_slide_index + int(step)) % len(self._bg_slide_paths)
-            self._bg_slide_last_t = time.monotonic() if now is None else float(now)
+            setattr(self.state, "_runtime_slide_index", self._bg_slide_index)
+            self._bg_slide_last_t = cur_t
             self.update()
 
     def _get_bg_image_scaled(self, w: int, h: int, now: float | None = None) -> QImage | None:
@@ -547,11 +587,14 @@ class OutputWindow(QWidget):
         cur_t = time.monotonic() if now is None else float(now)
         if (
             len(self._bg_slide_paths) > 1
+            and not self.state.bg_slideshow_paused
             and not self.state.blackout
             and not self.state.freeze
             and (cur_t - self._bg_slide_last_t) >= float(max(2, self.state.bg_slideshow_interval_sec))
         ):
+            self._trigger_slide_transition(cur_t)
             self._bg_slide_index = (self._bg_slide_index + 1) % len(self._bg_slide_paths)
+            setattr(self.state, "_runtime_slide_index", self._bg_slide_index)
             self._bg_slide_last_t = cur_t
         resolved = self._bg_slide_paths[self._bg_slide_index % len(self._bg_slide_paths)]
         try:
@@ -640,6 +683,7 @@ class OutputWindow(QWidget):
         cur_t = time.monotonic() if now is None else float(now)
         dt = max(0.0, min(0.1, cur_t - self._last_phase_t))
         self._last_phase_t = cur_t
+        self._bpm_snapshot = self.bpm_clock.tick(dt, beat_energy=float(beat_pulse), now=cur_t)
 
         bo_target = 0.0 if self.state.blackout else 1.0
         self._blackout_last_state = bool(self.state.blackout)
@@ -722,6 +766,7 @@ class OutputWindow(QWidget):
             dt=dt,
             audio_active=self._audio_active,
             freeze=bool(self.state.freeze),
+            vu_cal_db=float(getattr(self.state, "vu_cal_db", 0.0) or 0.0),
         )
 
         reactive = self.state.lyrics.reactive
@@ -777,6 +822,27 @@ class OutputWindow(QWidget):
                     self._sparks[idx, 2] = math.cos(ang) * spd
                     self._sparks[idx, 3] = math.sin(ang) * spd
                     self._sparks[idx, 4] = 1.0
+        if self.state.mode in PRESET_CATEGORIES.get("Image-Reactive", []) and self.state.bg_mode != "Image":
+            self.tick_image_slideshow(now=cur_t)
+        if self.state.mode == "SPAN / Lab" and self._audio_frame is not None:
+            pcm = self._raw_waveform
+            sr = 48000
+            if self._ring_buffer is not None:
+                try:
+                    pcm, sr, _ = self._ring_buffer.read_latest(int(self.state.span_fft_size))
+                except Exception:
+                    pass
+            self._audio_frame.span_data = self._span_processor.process(
+                pcm,
+                sr,
+                dt,
+                fft_size=int(self.state.span_fft_size),
+                window_kind=str(self.state.span_window),
+                slope_db=float(self.state.span_slope_db),
+                channel_mode=str(self.state.span_channel_mode),
+                smoothing=float(self.state.span_smoothing),
+                avg_window=str(self.state.span_avg_window),
+            )
         self.update()
 
     def update_lyric_frame(
@@ -796,6 +862,40 @@ class OutputWindow(QWidget):
                 self._lyric_trans_t0 = cur_t
         else:
             self._lyric_last_key = (-2, "")
+
+    def set_ring_buffer(self, ring_buffer) -> None:
+        self._ring_buffer = ring_buffer
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self.state.mode == "SPAN / Lab" and self.width() > 40 and self.height() > 40:
+            w, h = float(self.width()), float(self.height())
+            pad_l = max(36.0, w * 0.045)
+            pad_r = max(14.0, w * 0.018)
+            pad_t = max(26.0, h * 0.055)
+            pad_b = max(24.0, h * 0.065)
+            pw = max(1.0, w - pad_l - pad_r)
+            ph = max(1.0, h - pad_t - pad_b)
+            pos = event.position()
+            nx = max(0.0, min(1.0, (pos.x() - pad_l) / pw))
+            ny = max(0.0, min(1.0, (pos.y() - pad_t) / ph))
+            setattr(self.state, "_span_hover_norm", (nx, ny))
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if getattr(self.state, "_span_hover_norm", None) is not None:
+            setattr(self.state, "_span_hover_norm", None)
+            self.update()
+        super().leaveEvent(event)
+
+    def reset_vu_session_peak(self) -> None:
+        self._frame_analyzer.reset_session_peak()
+        self._span_processor.reset_peak_hold()
+        if self._audio_frame is not None:
+            self._audio_frame.session_peak_db = -60.0
+            self._audio_frame.vu_session_norm = 0.0
+            self._audio_frame.span_data = None
+        self.update()
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QPainter(self)
@@ -840,9 +940,44 @@ class OutputWindow(QWidget):
                 QColor(int(round(14 * d_s)), int(round(17 * d_s)), int(round(22 * d_s)), 255),
             )
         elif s.bg_mode == "Image":
-            bg_img = self._get_bg_image_scaled(w, h)
+            cur_t = time.monotonic()
+            bg_img = self._get_bg_image_scaled(w, h, now=cur_t)
             if bg_img is not None:
-                painter.drawImage(0, 0, bg_img)
+                if (
+                    self._bg_slide_trans_active
+                    and self._bg_slide_prev_img is not None
+                    and s.bg_slideshow_transition != "cut"
+                ):
+                    dur = max(0.1, float(s.bg_slideshow_transition_sec))
+                    prog = max(0.0, min(1.0, (cur_t - self._bg_slide_trans_t0) / dur))
+                    ease = prog * prog * (3.0 - 2.0 * prog)
+                    tmode = s.bg_slideshow_transition
+                    if tmode == "slide_left":
+                        dx_prev = -float(w) * ease
+                        dx_new = float(w) * (1.0 - ease)
+                        painter.drawImage(QRectF(dx_prev, 0.0, float(w), float(h)), self._bg_slide_prev_img)
+                        painter.drawImage(QRectF(dx_new, 0.0, float(w), float(h)), bg_img)
+                    elif tmode == "zoom":
+                        painter.drawImage(0, 0, self._bg_slide_prev_img)
+                        z = 1.08 - 0.08 * ease
+                        zw = float(w) * z
+                        zh = float(h) * z
+                        painter.save()
+                        painter.setOpacity(painter.opacity() * ease)
+                        painter.drawImage(QRectF((float(w) - zw) * 0.5, (float(h) - zh) * 0.5, zw, zh), bg_img)
+                        painter.restore()
+                    else:
+                        # crossfade
+                        painter.drawImage(0, 0, self._bg_slide_prev_img)
+                        painter.save()
+                        painter.setOpacity(painter.opacity() * ease)
+                        painter.drawImage(0, 0, bg_img)
+                        painter.restore()
+                    if prog >= 1.0:
+                        self._bg_slide_trans_active = False
+                        self._bg_slide_prev_img = None
+                else:
+                    painter.drawImage(0, 0, bg_img)
                 eff_bg_dim = max(0.05, min(1.0, float(s.bg_image_dim) * float(s.dimmer)))
                 if eff_bg_dim < 0.999:
                     painter.fillRect(rect, QColor(0, 0, 0, int(round(255.0 * (1.0 - eff_bg_dim)))))
@@ -941,7 +1076,14 @@ class OutputWindow(QWidget):
 
                 mode = s.mode
                 shaped_aa = s.bar_shape != "Rect"
-                if mode == "Bars":
+                comp_img = (
+                    self.compositor.composite(w, h, self._audio_frame, self._bpm_snapshot, s)
+                    if (self.compositor.state.enabled and self.compositor.state.has_active_clips())
+                    else None
+                )
+                if comp_img is not None:
+                    painter.drawImage(0, 0, comp_img)
+                elif mode == "Bars":
                     painter.setRenderHint(QPainter.RenderHint.Antialiasing, shaped_aa)
                     self._render_bars(painter, rw, rh, levels, peaks, peak_alpha=p_alpha, peak_trails=p_trails)
                 elif mode == "Segmented LED":
@@ -1459,6 +1601,16 @@ class OutputWindow(QWidget):
                 eff_alpha,
                 gamma=s.led_gamma,
             )
+        if bool(getattr(s, "img_auto_palette", False)):
+            _, stops = get_active_image_and_stops(s, max(16, self.width()), max(16, self.height()))
+            if stops:
+                return sample_custom_stops(
+                    stops,
+                    t,
+                    eff_dim,
+                    eff_alpha,
+                    gamma=s.led_gamma,
+                )
         return sample_palette(
             s.palette,
             t,
@@ -2726,9 +2878,28 @@ class OutputWindow(QWidget):
             painter.drawPath(path)
 
     def _render_emblem_watermark(self, painter: QPainter, w: float, h: float) -> None:
-        """Optional dvLED-safe Standby / Idle Emblem using only #000000-floor or alpha asset."""
+        """Optional dvLED-safe Standby / Idle Emblem using custom logo or #000000-floor/alpha asset."""
+        img: QImage | None = None
+        raw_custom = str(getattr(self.state, "custom_logo_path", "") or "").strip()
+        if raw_custom:
+            custom_p = resolve_bg_image_path(raw_custom, self._app_root)
+            if custom_p is not None and custom_p.is_file():
+                key = f"custom:{custom_p}"
+                if self._watermark_img_cache is None or self._watermark_img_cache[0] != key:
+                    if custom_p.suffix.lower() == ".svg":
+                        from app.ui.icons import render_brand_pixmap
+
+                        loaded = render_brand_pixmap(512, custom_path=custom_p).toImage()
+                    else:
+                        loaded = QImage(str(custom_p))
+                    if not loaded.isNull():
+                        self._watermark_img_cache = (key, loaded)
+                if self._watermark_img_cache is not None and self._watermark_img_cache[0] == key:
+                    img = self._watermark_img_cache[1]
+
         variant = "black" if self.state.bg_mode == "Black" else "alpha"
-        img = self._asset_loader.get_image("emblem", variant=variant)
+        if img is None:
+            img = self._asset_loader.get_image("emblem", variant=variant)
         if img is None:
             img = self._asset_loader.get_image("emblem", variant="alpha")
         if img is None or img.isNull():
@@ -3093,6 +3264,40 @@ class BlackCurtainWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.setCursor(Qt.CursorShape.BlankCursor)
 
+    def set_ring_buffer(self, ring_buffer) -> None:
+        self._ring_buffer = ring_buffer
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self.state.mode == "SPAN / Lab" and self.width() > 40 and self.height() > 40:
+            w, h = float(self.width()), float(self.height())
+            pad_l = max(36.0, w * 0.045)
+            pad_r = max(14.0, w * 0.018)
+            pad_t = max(26.0, h * 0.055)
+            pad_b = max(24.0, h * 0.065)
+            pw = max(1.0, w - pad_l - pad_r)
+            ph = max(1.0, h - pad_t - pad_b)
+            pos = event.position()
+            nx = max(0.0, min(1.0, (pos.x() - pad_l) / pw))
+            ny = max(0.0, min(1.0, (pos.y() - pad_t) / ph))
+            setattr(self.state, "_span_hover_norm", (nx, ny))
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if getattr(self.state, "_span_hover_norm", None) is not None:
+            setattr(self.state, "_span_hover_norm", None)
+            self.update()
+        super().leaveEvent(event)
+
+    def reset_vu_session_peak(self) -> None:
+        self._frame_analyzer.reset_session_peak()
+        self._span_processor.reset_peak_hold()
+        if self._audio_frame is not None:
+            self._audio_frame.session_peak_db = -60.0
+            self._audio_frame.vu_session_norm = 0.0
+            self._audio_frame.span_data = None
+        self.update()
+
     def paintEvent(self, event) -> None:  # type: ignore[override]
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(0, 0, 0, 255))
@@ -3138,6 +3343,40 @@ class _SimulatorCanvasWidget(QWidget):
         self._output.render_canvas(p, self._sim_w, self._sim_h, logical_ref_h=self._sim_h)
         p.end()
         self._image = img
+        self.update()
+
+    def set_ring_buffer(self, ring_buffer) -> None:
+        self._ring_buffer = ring_buffer
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self.state.mode == "SPAN / Lab" and self.width() > 40 and self.height() > 40:
+            w, h = float(self.width()), float(self.height())
+            pad_l = max(36.0, w * 0.045)
+            pad_r = max(14.0, w * 0.018)
+            pad_t = max(26.0, h * 0.055)
+            pad_b = max(24.0, h * 0.065)
+            pw = max(1.0, w - pad_l - pad_r)
+            ph = max(1.0, h - pad_t - pad_b)
+            pos = event.position()
+            nx = max(0.0, min(1.0, (pos.x() - pad_l) / pw))
+            ny = max(0.0, min(1.0, (pos.y() - pad_t) / ph))
+            setattr(self.state, "_span_hover_norm", (nx, ny))
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if getattr(self.state, "_span_hover_norm", None) is not None:
+            setattr(self.state, "_span_hover_norm", None)
+            self.update()
+        super().leaveEvent(event)
+
+    def reset_vu_session_peak(self) -> None:
+        self._frame_analyzer.reset_session_peak()
+        self._span_processor.reset_peak_hold()
+        if self._audio_frame is not None:
+            self._audio_frame.session_peak_db = -60.0
+            self._audio_frame.vu_session_norm = 0.0
+            self._audio_frame.span_data = None
         self.update()
 
     def paintEvent(self, event) -> None:  # type: ignore[override]

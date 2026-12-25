@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QFont, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.output_window import OutputWindow
+from app.ui_skins import UI_SKIN_COLORS
 from app.state import DEFAULT_LIBRARY_ROOTS, LIBRARY_AUDIO_EXTS, is_unc_path, normalize_track_path
 from app.ui.theme import _paint_poster_art, _ui_metrics
 
@@ -105,6 +107,102 @@ class FlowLayout(QLayout):
             x = next_x
             line_h = max(line_h, hint.height())
         return y + line_h - rect.y() + m.bottom()
+
+
+class SerpentCaduceusDivider(QWidget):
+    """Mythic Harmonia & Cadmus twin-serpent divider with central Harmos knot & Greek meander ticks."""
+
+    def __init__(self, skin: str = "daedalus") -> None:
+        super().__init__()
+        self._skin = skin
+        self._phase = 0.0
+        self._energy = 0.0
+        self.setFixedHeight(16)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def set_skin_and_pulse(self, skin: str, phase: float = 0.0, energy: float = 0.0) -> None:
+        self._skin = str(skin or "daedalus")
+        self._phase = float(phase)
+        self._energy = max(0.0, min(1.0, float(energy)))
+        self.update()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(self.width())
+        h = float(self.height())
+        if w < 16.0 or h < 4.0:
+            painter.end()
+            return
+
+        cmap = UI_SKIN_COLORS.get(self._skin, {})
+        c_primary = QColor(cmap.get("#00E5FF", "#00E5FF"))
+        c_secondary = QColor(cmap.get("#E0249A", "#E0249A"))
+        c_border = QColor(cmap.get("#253042", "#253042"))
+
+        cy = h * 0.5
+        cx = w * 0.5
+        amp = h * (0.24 + 0.12 * self._energy)
+
+        # Golden Ratio (Phi ~ 1.618) central span = 0.618 of width, flanking mortise shoulders = 0.191 each
+        span_x0 = w * 0.191
+        span_x1 = w * 0.809
+
+        # Mortise-and-Tenon interlocking joint notches along flanking shoulders
+        painter.setPen(QPen(c_border, 1.1))
+        painter.drawLine(QPointF(0.0, cy), QPointF(w, cy))
+        for side_x in (span_x0 - 12.0, span_x1 + 4.0):
+            if side_x > 8.0:
+                painter.drawRect(QRectF(side_x, cy - 3.0, 8.0, 6.0))
+        for x in range(12, int(span_x0 - 18.0), 18):
+            painter.drawLine(QPointF(float(x), cy - 3.0), QPointF(float(x) + 6.0, cy - 3.0))
+            painter.drawLine(QPointF(w - float(x) - 6.0, cy + 3.0), QPointF(w - float(x), cy + 3.0))
+
+        # Twin intertwined serpents + Tuned Lyre & Bow opposing tension arcs
+        steps = 96
+        p1 = QPainterPath()
+        p2 = QPainterPath()
+        for i in range(steps + 1):
+            u = i / float(steps)
+            x = span_x0 + u * (span_x1 - span_x0)
+            env = math.sin(u * math.pi)
+            wave = math.sin(u * 6.0 * math.pi + self._phase * 0.8) * amp * env
+            y1 = cy + wave
+            y2 = cy - wave
+            if i == 0:
+                p1.moveTo(x, y1)
+                p2.moveTo(x, y2)
+            else:
+                p1.lineTo(x, y1)
+                p2.lineTo(x, y2)
+
+        c_primary.setAlpha(205)
+        c_secondary.setAlpha(205)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(c_primary, 1.6))
+        painter.drawPath(p1)
+        painter.setPen(QPen(c_secondary, 1.6))
+        painter.drawPath(p2)
+
+        # Central Keystone & Pythagorean Equilateral Triangles (equilibrium of opposing forces)
+        dr = min(6.0, h * 0.36)
+        tri_up = [
+            QPointF(cx, cy - dr),
+            QPointF(cx + dr * 1.15, cy + dr * 0.65),
+            QPointF(cx - dr * 1.15, cy + dr * 0.65),
+        ]
+        tri_dn = [
+            QPointF(cx, cy + dr),
+            QPointF(cx + dr * 1.15, cy - dr * 0.65),
+            QPointF(cx - dr * 1.15, cy - dr * 0.65),
+        ]
+        painter.setBrush(QColor(cmap.get("#0B0F17", "#0B0F17")))
+        painter.setPen(QPen(c_secondary, 1.2))
+        painter.drawPolygon(tri_dn)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(c_primary, 1.4))
+        painter.drawPolygon(tri_up)
+        painter.end()
 
 
 class PosterArtCanvas(QWidget):
@@ -193,6 +291,27 @@ class PresetCardWidget(QFrame):
         self.style().unpolish(self)
         self.style().polish(self)
         self.update()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        super().paintEvent(event)
+        if not self._active:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(self.width())
+        h = float(self.height())
+        # Subtle Mortise-and-Tenon corner joints + top-center keystone triangle on active card
+        c = QColor("#00E5FF") if self.slot % 2 == 1 else QColor("#E0249A")
+        c.setAlpha(180)
+        painter.setPen(QPen(c, 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        k = 8.0
+        for x0, y0, dx, dy in ((3.0, 3.0, 1.0, 1.0), (w - 3.0, 3.0, -1.0, 1.0), (3.0, h - 3.0, 1.0, -1.0), (w - 3.0, h - 3.0, -1.0, -1.0)):
+            painter.drawLine(QPointF(x0, y0), QPointF(x0 + dx * k, y0))
+            painter.drawLine(QPointF(x0, y0), QPointF(x0, y0 + dy * k))
+        cx = w * 0.5
+        painter.drawPolygon([QPointF(cx - 5.0, 2.0), QPointF(cx + 5.0, 2.0), QPointF(cx, 7.0)])
+        painter.end()
 
 
 class LedPreviewWidget(QWidget):

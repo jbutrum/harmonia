@@ -13,7 +13,19 @@ from visualizers.presets.base import (
 )
 
 # Explicit module imports keep PyInstaller --onedir discovery 100% deterministic.
-from visualizers.presets import ambient, radial, spectrum, waveform  # noqa: F401
+from visualizers.presets import (  # noqa: F401
+    ambient,
+    cosmic,
+    geometric,
+    image_reactive,
+    radial,
+    retro,
+    span_lab,
+    spectrum,
+    vibrant,
+    vu_meters,
+    waveform,
+)
 
 __all__ = [
     "PRESET_CATEGORIES",

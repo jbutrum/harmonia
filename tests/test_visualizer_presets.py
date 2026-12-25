@@ -23,8 +23,22 @@ class TestVisualizerPresets(unittest.TestCase):
         cls._app = QApplication.instance() or QApplication([])
 
     def test_twenty_presets_registered_across_four_categories(self) -> None:
-        self.assertGreaterEqual(len(PRESET_REGISTRY), 20)
-        self.assertEqual(len(PRESET_CATEGORIES), 4)
+        self.assertGreaterEqual(len(PRESET_REGISTRY), 47)
+        self.assertGreaterEqual(len(PRESET_CATEGORIES), 9)
+        expected_vu = (
+            "Analog Needle VU", "Crowd Roar Thermometer", "Dual Stereo LED Ladder",
+            "Stadium dB Tachometer", "Hype Overload Pulse",
+        )
+        for name in expected_vu:
+            self.assertIn(name, PRESET_REGISTRY)
+        expected_22 = (
+            "Aether Bloom", "Cosmic Nebula", "Solar Flare", "Starfield", "Radial Void",
+            "BBS Glitch", "Pixel Heartbeat", "Pixel Party", "Synth Board", "Synthwave",
+            "Bubblegum Bliss", "Chibi Meter", "Confetti Blast", "Lumenade", "Metallic Candy", "Sonic Candy", "Unicorn Magic",
+            "Kaleidoscope", "Liquid Crystal", "Mind Pulse", "Neural Synapse", "Rainbow Waveform",
+        )
+        for name in expected_22:
+            self.assertIn(name, PRESET_REGISTRY)
         for name in PRESET_REGISTRY:
             self.assertIn(name, VISUAL_MODES)
 
@@ -46,6 +60,9 @@ class TestVisualizerPresets(unittest.TestCase):
         self.assertEqual(set(frame.bands.keys()), {"sub", "bass", "mid", "high"})
         self.assertAlmostEqual(frame.beat, 0.8, places=4)
         self.assertTrue(frame.audio_active)
+        self.assertGreater(frame.session_peak_db, -60.0)
+        analyzer.reset_session_peak()
+        self.assertEqual(analyzer._session_peak_db, -60.0)
 
     def test_all_presets_render_transparent_and_dvled(self) -> None:
         state = AppState()

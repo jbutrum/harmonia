@@ -76,6 +76,10 @@ class MpvBackend:
         self._paused: bool = False
         self._muted: bool = False
         self._volume_pct: float = 85.0
+        self._loudnorm: bool = False
+        self._speed: float = 1.0
+        self._ab_state: str = "off"
+        self._loop_playlist: bool = False
         self._last_geo: tuple[int, int, int, int] = (0, 0, 640, 360)
         self._req_id: int = 0
         atexit.register(self.cleanup)
@@ -134,6 +138,12 @@ class MpvBackend:
         ]
         if self.ytdlp_path is not None and self.ytdlp_path.is_file():
             args.append(f"--script-opts=ytdl_hook-ytdl_path={self.ytdlp_path}")
+        if self._loudnorm:
+            args.append("--af=loudnorm")
+        if abs(self._speed - 1.0) > 1e-4:
+            args.append(f"--speed={self._speed:.2f}")
+        if self._loop_playlist:
+            args.append("--loop-playlist=inf")
         if audio_only:
             args.extend(["--no-video", "--force-window=no"])
         else:
@@ -216,6 +226,7 @@ class MpvBackend:
         self._last_geo = (int(x), int(y), max(16, int(w)), max(16, int(h)))
         self._current_target = clean
         self._paused = False
+        self._ab_state = "off"
 
         if self.is_running() and not geo_changed:
             if self._send_ipc(["loadfile", clean, "replace"]):
@@ -294,6 +305,205 @@ class MpvBackend:
         if self.is_running():
             self._send_ipc(["set_property", "mute", self._muted], timeout_sec=0.2)
 
+    def set_loudnorm(self, enabled: bool) -> bool:
+        """Toggle mpv's built-in loudnorm audio filter (--af=loudnorm) via IPC."""
+        self._loudnorm = bool(enabled)
+        if self.is_running():
+            self._send_ipc(
+                ["set_property", "af", "loudnorm" if self._loudnorm else ""],
+                timeout_sec=0.25,
+            )
+        return self._loudnorm
+
+    def set_speed(self, speed: float) -> float:
+        """Set mpv playback speed (0.25x .. 4.0x) via IPC."""
+        self._speed = max(0.25, min(4.0, float(speed)))
+        if self.is_running():
+            self._send_ipc(["set_property", "speed", self._speed], timeout_sec=0.25)
+        return self._speed
+
+    def ab_loop_state(self) -> str:
+        return self._ab_state
+
+    def cycle_ab_loop(self) -> str:
+        """Cycle mpv A-B loop state: off -> a (Set A) -> ab (Set B) -> off (Clear)."""
+        if not self.is_running():
+            self._ab_state = "off"
+            return self._ab_state
+        ok = self._send_ipc(["ab-loop"], timeout_sec=0.25)
+        if ok:
+            if self._ab_state == "off":
+                self._ab_state = "a"
+            elif self._ab_state == "a":
+                self._ab_state = "ab"
+            else:
+                self._ab_state = "off"
+        return self._ab_state
+
+    def clear_ab_loop(self) -> None:
+        self._ab_state = "off"
+        if self.is_running():
+            self._send_ipc(["set_property", "ab-loop-a", "no"], timeout_sec=0.2)
+            self._send_ipc(["set_property", "ab-loop-b", "no"], timeout_sec=0.2)
+
+    # --- Queue & .m3u Playlist Builder IPC ---
+
+    def append(
+        self,
+        url: str,
+        audio_only: bool = False,
+        x: int = 0,
+        y: int = 0,
+        w: int = 640,
+        h: int = 360,
+    ) -> tuple[bool, str]:
+        """Append a URL or file to the live mpv queue, or start mpv if idle."""
+        clean = str(url or "").strip()
+        if not clean:
+            return False, "Enter a video/audio URL or choose a file to queue."
+        if not self.is_running():
+            return self.load(clean, audio_only=audio_only, x=x, y=y, w=w, h=h)
+        ok = bool(self._send_ipc(["loadfile", clean, "append-play"], timeout_sec=0.5))
+        if ok:
+            return True, f"Queued: {clean}"
+        return False, "Failed to append item to mpv queue."
+
+    def get_playlist(self) -> list[dict[str, Any]]:
+        """Query mpv's active playlist via JSON IPC."""
+        if not self.is_running():
+            return []
+        raw = self._send_ipc(["get_property", "playlist"], timeout_sec=0.35, expect_reply=True)
+        if not isinstance(raw, list):
+            return []
+        out: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw):
+            if not isinstance(item, dict):
+                continue
+            fn = str(item.get("filename") or "")
+            title = str(item.get("title") or "").strip()
+            out.append(
+                {
+                    "index": idx,
+                    "filename": fn,
+                    "title": title or Path(fn).name or fn,
+                    "current": bool(item.get("current", False)),
+                    "playing": bool(item.get("playing", False)),
+                }
+            )
+        return out
+
+    def playlist_play_index(self, index: int) -> bool:
+        if not self.is_running():
+            return False
+        ok = bool(self._send_ipc(["set_property", "playlist-pos", int(index)], timeout_sec=0.3))
+        if ok:
+            self._paused = False
+            self._send_ipc(["set_property", "pause", False], timeout_sec=0.2)
+        return ok
+
+    def playlist_move_up(self, index: int) -> bool:
+        if not self.is_running() or index <= 0:
+            return False
+        return bool(self._send_ipc(["playlist-move", int(index), int(index) - 1], timeout_sec=0.3))
+
+    def playlist_move_down(self, index: int, total_count: int) -> bool:
+        if not self.is_running() or index < 0 or index >= total_count - 1:
+            return False
+        return bool(self._send_ipc(["playlist-move", int(index), int(index) + 2], timeout_sec=0.3))
+
+    def playlist_remove(self, index: int) -> bool:
+        if not self.is_running() or index < 0:
+            return False
+        return bool(self._send_ipc(["playlist-remove", int(index)], timeout_sec=0.3))
+
+    def playlist_shuffle(self) -> bool:
+        if not self.is_running():
+            return False
+        return bool(self._send_ipc(["playlist-shuffle"], timeout_sec=0.3))
+
+    def playlist_clear(self) -> bool:
+        if not self.is_running():
+            return False
+        return bool(self._send_ipc(["playlist-clear"], timeout_sec=0.3))
+
+    def set_loop_playlist(self, enabled: bool) -> bool:
+        self._loop_playlist = bool(enabled)
+        if self.is_running():
+            self._send_ipc(
+                ["set_property", "loop-playlist", "inf" if self._loop_playlist else "no"],
+                timeout_sec=0.25,
+            )
+        return self._loop_playlist
+
+    def save_m3u(self, path: Path, items: list[str] | None = None) -> tuple[bool, str]:
+        """Export current mpv queue (or explicit list) to a portable .m3u file."""
+        entries = list(items) if items is not None else [it["filename"] for it in self.get_playlist() if it.get("filename")]
+        if not entries:
+            return False, "Queue is empty — nothing to save."
+        target_path = Path(path)
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = ["#EXTM3U"]
+        media_dir = (self.app_root / "media").resolve() if self.app_root is not None else None
+        for entry in entries:
+            s = str(entry).strip()
+            if not s:
+                continue
+            if not is_web_url(s) and media_dir is not None:
+                try:
+                    rel = Path(s).resolve().relative_to(media_dir)
+                    s = (Path("media") / rel).as_posix()
+                except Exception:
+                    pass
+            lines.append(s)
+        try:
+            target_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return True, f"Saved {len(lines) - 1} item(s) to {target_path.name}"
+        except OSError as exc:
+            return False, f"Failed saving playlist: {exc}"
+
+    def load_m3u(
+        self,
+        path: Path,
+        audio_only: bool = False,
+        x: int = 0,
+        y: int = 0,
+        w: int = 640,
+        h: int = 360,
+    ) -> tuple[bool, str]:
+        """Load a .m3u / .m3u8 playlist into mpv."""
+        src = Path(path)
+        if not src.is_file():
+            return False, f"Playlist not found: {src.name}"
+        entries: list[str] = []
+        try:
+            raw_lines = src.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+        except OSError as exc:
+            return False, f"Failed reading playlist: {exc}"
+        for line in raw_lines:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            if not is_web_url(s):
+                p = Path(s)
+                if not p.is_absolute():
+                    if self.app_root is not None and (self.app_root / p).exists():
+                        s = str((self.app_root / p).resolve())
+                    elif (src.parent / p).exists():
+                        s = str((src.parent / p).resolve())
+            entries.append(s)
+        if not entries:
+            return False, f"No playable entries in {src.name}"
+
+        ok, msg = self.load(entries[0], audio_only=audio_only, x=x, y=y, w=w, h=h)
+        if not ok:
+            return False, msg
+        for idx, entry in enumerate(entries[1:]):
+            self._send_ipc(
+                ["loadfile", entry, "append-play"],
+                timeout_sec=1.5 if idx == 0 else 0.4,
+            )
+        return True, f"Loaded {len(entries)} item(s) from {src.name}"
+
     def get_position(self) -> float:
         if not self.is_running():
             return 0.0
@@ -334,6 +544,7 @@ class MpvBackend:
                     proc.kill()
         self._proc = None
         self._paused = False
+        self._ab_state = "off"
         self._current_target = ""
 
     close = cleanup

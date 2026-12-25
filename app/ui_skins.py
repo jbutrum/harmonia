@@ -4,6 +4,7 @@ DEFAULT_UI_SKIN = "daedalus"
 
 UI_SKIN_NAMES: dict[str, str] = {
     "daedalus": "Daedalus",
+    "concordia": "Concordia (Ares & Aphrodite)",
     "violet": "Midnight Violet",
     "ember": "Ember",
     "ocean": "Ocean",
@@ -13,6 +14,16 @@ UI_SKIN_NAMES: dict[str, str] = {
 # Colors used for blackout, warnings, and output artwork are deliberately unchanged.
 UI_SKIN_COLORS: dict[str, dict[str, str]] = {
     "daedalus": {},
+    "concordia": {
+        "#0B0F17": "#0E0A0B", "#141B27": "#191214",
+        "#080B12": "#080607", "#253042": "#3E2926",
+        "#1A2332": "#24191B", "#222F44": "#332225",
+        "#3C5373": "#6D4B43", "#101826": "#1E1416",
+        "#0E1420": "#140D0F", "#1E2838": "#2B1D20",
+        "#0D3347": "#4A2C1D", "#0D3A52": "#5A3522",
+        "#E8EEF5": "#F6EFE2", "#9AA8BC": "#C6B7A4",
+        "#00E5FF": "#E6B84C", "#E0249A": "#D94643",
+    },
     "violet": {
         "#0B0F17": "#110E1B", "#141B27": "#1D192C",
         "#080B12": "#0C0914", "#253042": "#39314D",

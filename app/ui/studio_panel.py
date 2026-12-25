@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFontDatabase
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -48,6 +48,76 @@ from app.state import (
     VISUAL_MODES,
 )
 from app.ui.widgets import LedPreviewWidget
+
+
+class _SampleLyricPreview(QWidget):
+    """Compact live sample-lyric preview card for Studio Mode's bottom-left quadrant."""
+
+    def __init__(self, state) -> None:
+        super().__init__()
+        self._state = state
+        self.setMinimumHeight(96)
+        self.setMaximumHeight(130)
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(self.width())
+        h = float(self.height())
+        painter.fillRect(QRectF(0.0, 0.0, w, h), QColor("#080B12"))
+        painter.setPen(QPen(QColor("#253042"), 1.0))
+        painter.drawRect(QRectF(0.5, 0.5, max(1.0, w - 1.0), max(1.0, h - 1.0)))
+
+        ls = self._state.lyrics
+        sample = "Harmonia Studio — Sample Lyric Line"
+        if ls.text_case == "upper":
+            sample = sample.upper()
+        elif ls.text_case == "lower":
+            sample = sample.lower()
+        elif ls.text_case == "title":
+            sample = sample.title()
+
+        font = QFont(ls.font_family or "Segoe UI")
+        font.setPixelSize(max(13, min(26, int(round(h * 0.22)))))
+        weight_map = {"normal": QFont.Weight.Normal, "semibold": QFont.Weight.DemiBold, "bold": QFont.Weight.Bold}
+        font.setWeight(weight_map.get(str(ls.font_weight), QFont.Weight.Bold))
+        font.setItalic(bool(ls.italic))
+        painter.setFont(font)
+
+        fm = painter.fontMetrics()
+        tw = float(fm.horizontalAdvance(sample))
+        th = float(fm.height())
+        tx = max(12.0, (w - tw) * 0.5)
+        ty = (h + fm.ascent() - fm.descent()) * 0.5
+
+        if ls.box_mode != "none":
+            bx = max(6.0, tx - 12.0)
+            by = max(6.0, (h - th) * 0.5 - 6.0)
+            bw = min(w - 12.0, tw + 24.0)
+            bh = min(h - 12.0, th + 12.0)
+            bc = QColor(ls.box_color)
+            bc.setAlpha(int(round(255.0 * max(0.0, min(1.0, float(ls.box_opacity))))))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(bc)
+            painter.drawRoundedRect(QRectF(bx, by, bw, bh), float(ls.box_radius), float(ls.box_radius))
+
+        if ls.shadow_enabled:
+            sc = QColor(0, 0, 0, 180)
+            painter.setPen(sc)
+            painter.drawText(int(round(tx + 2)), int(round(ty + 2)), sample)
+
+        if ls.outline_enabled:
+            path = QPainterPath()
+            path.addText(tx, ty, font, sample)
+            op = QPen(QColor(ls.outline_color), max(1.0, min(6.0, float(ls.outline_px))))
+            op.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(op)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+
+        painter.setPen(QColor(ls.active_color))
+        painter.drawText(int(round(tx)), int(round(ty)), sample)
+        painter.end()
 
 
 class StudioPanelMixin:
@@ -125,6 +195,13 @@ class StudioPanelMixin:
         lr_v.addWidget(self.st_lbl_low_res)
         lr_v.addWidget(self.st_chk_override_lr)
         left.addWidget(self.st_low_res_box)
+
+        sample_grp = QGroupBox("Sample Lyric Preview")
+        sp_v = QVBoxLayout(sample_grp)
+        sp_v.setContentsMargins(8, 6, 8, 6)
+        self.st_sample_preview = _SampleLyricPreview(self.state)
+        sp_v.addWidget(self.st_sample_preview)
+        left.addWidget(sample_grp)
         left.addStretch(1)
 
         # --- Right Column (~56%): Lyric Master Bar + Format/Position Tabs ---
@@ -827,10 +904,12 @@ class StudioPanelMixin:
             btn.setText(labels[role])
             btn.setToolTip(f"{labels[role]} Color: {hx} (click to pick)")
             btn.setStyleSheet(
-                f"background-color: {hx}; color: {fg}; border: 2px solid #253042; "
+                f"background-color: {hx}; color: {fg}; border: 2px solid #4B5E7A; "
                 f"border-radius: 5px; font-weight: 700; font-size: {m['font_sub']}px; "
                 f"min-height: {m['compact_h']}px; padding: 2px 6px;"
             )
+        if hasattr(self, "st_sample_preview"):
+            self.st_sample_preview.update()
 
     def _on_studio_color_pick(self, role: str) -> None:
         ls = self.state.lyrics

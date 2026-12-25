@@ -160,6 +160,9 @@ class ShortcutFilter(QObject):
         if key == Qt.Key.Key_BracketRight:
             self._control.step_visualizer_preset(1)
             return True
+        if key == Qt.Key.Key_R:
+            self._control.reset_vu_peak()
+            return True
 
         return False
 
@@ -278,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
         mythic_pack=mythic_pack,
         asset_loader=asset_loader,
     )
+    output_window.set_ring_buffer(ring_buffer)
     black_curtain_window = BlackCurtainWindow()
     simulator_window = SimulatorWindow(output_window)
 
