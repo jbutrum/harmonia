@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from app.bpm import BpmClock
 from app.command_bus import CommandBus
+from app.platform_paths import data_root
 from app.smpte import SMPTE_RATES, TimecodeCueScheduler, seconds_to_smpte, smpte_to_seconds
 from app.ui.theme import install_double_click_reset
 from app.compositor import (
@@ -524,7 +525,7 @@ class CompositorPanel(QWidget):
             if ok and sel:
                 self.compositor.state.deck[lyr][col] = ClipSlot(kind="visualizer", label=sel, target=sel)
         elif chosen == act_img:
-            start_dir = str(self.app_root / "media") if self.app_root else ""
+            start_dir = str(data_root(self.app_root) / "media") if self.app_root else ""
             path_str, _ = QFileDialog.getOpenFileName(
                 self, "Choose Image Clip", start_dir, "Images (*.png *.jpg *.jpeg *.webp *.bmp)"
             )

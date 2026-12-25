@@ -107,6 +107,7 @@ from app.output_window import (
     recommended_max_bands,
 )
 from app.palettes import PALETTE_NAMES, palette_anchor_hexes, palette_anchor_hexes_7
+from app.platform_paths import data_root
 from app.setup_wizard import QuickSetupWizard
 from app.state import (
     BAR_SHAPES,
@@ -219,9 +220,10 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         super().__init__(None)
         self.state = state
         self.app_root = app_root
-        self.media_dir = app_root / "media"
-        self.playlists_dir = app_root / "playlists"
-        self.presets_dir = app_root / "presets"
+        self.data_root = data_root(app_root)
+        self.media_dir = self.data_root / "media"
+        self.playlists_dir = self.data_root / "playlists"
+        self.presets_dir = self.data_root / "presets"
         self._asset_loader = asset_loader if asset_loader is not None else get_asset_loader(app_root)
         self._mythic_pack = (
             mythic_pack
@@ -241,7 +243,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.output_window = output_window
         self.black_curtain_window = black_curtain_window
         self.simulator_window = simulator_window
-        self.library = library if library is not None else MusicLibrary(app_root)
+        self.library = library if library is not None else MusicLibrary(self.data_root)
         self._on_quit = on_quit
 
         self._library_rows: list[TrackRecord] = []
@@ -4546,7 +4548,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chosen, _ = QFileDialog.getOpenFileName(
             self,
             "Choose Reactive Image",
-            str(self.app_root / "media"),
+            str(self.media_dir),
             "Images (*.png *.jpg *.jpeg *.webp *.bmp);;All Files (*)",
         )
         if not chosen:
@@ -4560,7 +4562,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chosen = QFileDialog.getExistingDirectory(
             self,
             "Choose Reactive Slideshow Folder",
-            str(self.app_root / "media"),
+            str(self.media_dir),
         )
         if not chosen:
             return
@@ -4579,7 +4581,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chosen, _ = QFileDialog.getOpenFileName(
             self,
             "Choose Background Image",
-            str(self.app_root / "media"),
+            str(self.media_dir),
             "Images (*.png *.jpg *.jpeg *.webp *.bmp);;All Files (*)",
         )
         if not chosen:
@@ -4602,7 +4604,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chosen = QFileDialog.getExistingDirectory(
             self,
             "Choose Background Slideshow Folder",
-            str(self.app_root / "media"),
+            str(self.media_dir),
         )
         if not chosen:
             return
@@ -4667,7 +4669,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         chosen, _ = QFileDialog.getOpenFileName(
             self,
             "Choose Video Backdrop",
-            str(self.app_root / "media"),
+            str(self.media_dir),
             "Videos (*.mp4 *.mkv *.webm *.mov *.avi *.m4v);;All Files (*)",
         )
         if chosen:
@@ -4928,7 +4930,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.lbl_video_status.setText(f"Loop Playlist {'ON' if enabled else 'OFF'}")
 
     def _on_mpv_save_m3u(self) -> None:
-        playlists_dir = self.app_root / "playlists"
+        playlists_dir = self.playlists_dir
         playlists_dir.mkdir(parents=True, exist_ok=True)
         path_str, _ = QFileDialog.getSaveFileName(
             self,
@@ -4942,7 +4944,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.lbl_video_status.setText(msg)
 
     def _on_mpv_load_m3u(self) -> None:
-        playlists_dir = self.app_root / "playlists"
+        playlists_dir = self.playlists_dir
         playlists_dir.mkdir(parents=True, exist_ok=True)
         path_str, _ = QFileDialog.getOpenFileName(
             self,
@@ -5407,7 +5409,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self._refresh_viz_dirty_ui()
 
     def _on_dock_save(self) -> None:
-        save_settings(self.app_root / "config" / "settings.json", self.state)
+        save_settings(self.data_root / "config" / "settings.json", self.state)
         if getattr(self, "_active_preset_slot", 0) in (1, 2, 3, 4):
             self.save_preset_slot(int(self._active_preset_slot))
         self._clear_viz_dirty()

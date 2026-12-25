@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.platform_paths import data_root
 from app.state import AppState
 from backends.ffmpeg_export import VideoExportWorker, discover_ffmpeg
 from visualizers.presets import list_presets
@@ -135,7 +136,7 @@ class ExportVideoDialog(QDialog):
             self.spn_h.setValue(data[1])
 
     def _browse_audio(self) -> None:
-        start = str(self.app_root / "media") if self.app_root else ""
+        start = str(data_root(self.app_root) / "media") if self.app_root else ""
         p, _ = QFileDialog.getOpenFileName(
             self, "Select Audio File", start, "Audio Files (*.mp3 *.flac *.wav *.ogg *.m4a *.aac *.wma)"
         )
@@ -145,7 +146,7 @@ class ExportVideoDialog(QDialog):
                 self.txt_output.setText(str(Path(p).with_suffix(".mp4")))
 
     def _browse_output(self) -> None:
-        start = self.txt_output.text().strip() or (str(self.app_root / "media" / "export.mp4") if self.app_root else "export.mp4")
+        start = self.txt_output.text().strip() or (str(data_root(self.app_root) / "media" / "export.mp4") if self.app_root else "export.mp4")
         p, _ = QFileDialog.getSaveFileName(self, "Save Exported MP4", start, "MP4 Video (*.mp4)")
         if p:
             self.txt_output.setText(p)

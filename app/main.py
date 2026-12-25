@@ -45,6 +45,7 @@ from app.control_window import ControlWindow  # noqa: E402
 from app.dsp import AudioRingBuffer, DspEngine, TestSignalGenerator  # noqa: E402
 from app.library import MusicLibrary  # noqa: E402
 from app.output_window import BlackCurtainWindow, OutputWindow, SimulatorWindow  # noqa: E402
+from app.platform_paths import data_root  # noqa: E402
 from app.state import (  # noqa: E402
     BG_MODES,
     VISUAL_MODES,
@@ -230,7 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     smoke_test = "--smoke-test" in args
 
     app_root = get_app_root()
-    dirs = _ensure_portable_dirs(app_root)
+    user_root = data_root(app_root)
+    dirs = _ensure_portable_dirs(user_root)
     settings_path = dirs["config"] / "settings.json"
     is_first_run = not settings_path.is_file()
     ensure_default_presets(dirs["presets"])
@@ -265,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
         app.setWindowIcon(app_icon)
 
     state = load_settings(settings_path)
-    library = MusicLibrary(app_root)
+    library = MusicLibrary(user_root)
     ring_buffer = AudioRingBuffer(capacity=32768, default_sample_rate=48000)
     dsp = DspEngine(fft_size=4096, low_fft_size=16384, waveform_points=256, silence_timeout_sec=0.50)
     player = LocalAudioPlayer(ring_buffer=ring_buffer, sample_rate=48000, channels=2)

@@ -524,7 +524,7 @@ class LibraryPanelMixin:
         )
         if not target:
             return
-        loaded = load_playlist(Path(target), self.media_dir, self.app_root)
+        loaded = load_playlist(Path(target), self.media_dir, self.data_root)
         if not loaded:
             QMessageBox.information(self, "Playlist Empty", "No track entries found in that playlist.")
             return
