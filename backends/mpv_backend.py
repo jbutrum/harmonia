@@ -12,8 +12,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -64,13 +66,17 @@ def discover_mpv_binaries(
 
 
 class MpvBackend:
-    """Isolated mpv + yt-dlp transport adapter with Windows named-pipe JSON IPC."""
+    """Isolated mpv + yt-dlp transport adapter with JSON IPC (named pipe on Windows, socket elsewhere)."""
 
-    def __init__(self, app_root: Path | None = None) -> None:
+    def __init__(self, app_root: Path | None = None, platform: str | None = None) -> None:
+        self._platform = platform or sys.platform
         self.app_root = Path(app_root) if app_root is not None else None
         self.mpv_path, self.ytdlp_path = discover_mpv_binaries(self.app_root)
         self._proc: subprocess.Popen[bytes] | None = None
-        self._pipe_name = rf"\\.\pipe\harmonia-mpv-{os.getpid()}"
+        if self._platform == "win32":
+            self._pipe_name = rf"\\.\pipe\harmonia-mpv-{os.getpid()}"
+        else:
+            self._pipe_name = os.path.join(tempfile.gettempdir(), f"harmonia-mpv-{os.getpid()}.sock")
         self._current_target: str = ""
         self._audio_only: bool = False
         self._paused: bool = False
@@ -167,6 +173,18 @@ class MpvBackend:
             args.append(target)
         return args
 
+    def _open_ipc(self, timeout_sec: float) -> Any:
+        """A binary file object connected to mpv's JSON IPC endpoint."""
+        if self._platform == "win32":
+            return open(self._pipe_name, "r+b", buffering=0)
+        conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            conn.settimeout(timeout_sec)
+            conn.connect(self._pipe_name)
+            return conn.makefile("rwb", buffering=0)
+        finally:
+            conn.close()  # the socket stays open until the file object closes
+
     def _send_ipc(
         self,
         command: list[Any],
@@ -181,7 +199,7 @@ class MpvBackend:
         deadline = time.monotonic() + timeout_sec
         while time.monotonic() < deadline:
             try:
-                with open(self._pipe_name, "r+b", buffering=0) as pipe:
+                with self._open_ipc(timeout_sec) as pipe:
                     pipe.write(payload)
                     if not expect_reply:
                         return True
@@ -542,6 +560,11 @@ class MpvBackend:
                     proc.wait(timeout=1.0)
                 except subprocess.TimeoutExpired:
                     proc.kill()
+        if self._platform != "win32":
+            try:
+                os.unlink(self._pipe_name)
+            except OSError:
+                pass
         self._proc = None
         self._paused = False
         self._ab_state = "off"
