@@ -10,7 +10,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            chip: apple-silicon
+          - runner: macos-15-intel
+            chip: intel
+    name: build (${{ matrix.chip }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -50,10 +59,10 @@ jobs:
           }
 
       - name: Pack the app
-        run: ditto -c -k --keepParent dist/Harmonia.app Harmonia-macos.zip
+        run: ditto -c -k --keepParent dist/Harmonia.app Harmonia-macos-${{ matrix.chip }}.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Harmonia-macos-unsigned
-          path: Harmonia-macos.zip
+          name: Harmonia-macos-${{ matrix.chip }}-unsigned
+          path: Harmonia-macos-${{ matrix.chip }}.zip
           retention-days: 30
