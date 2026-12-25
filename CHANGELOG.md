@@ -7,6 +7,7 @@
 - Expanded the visualizer gallery with additional presets and MilkDrop shader support.
 - Added optional MPV + yt-dlp web streaming, `.m3u` playlists, A-B looping, speed control, and loudness normalization.
 - Added optional offline MP4 frame-capture export backends.
+- Added macOS platform paths, portable audio capture, Mac helper discovery, Mac font/hotkey handling, MPV Unix-socket control, and an Apple-Silicon unsigned GitHub Actions build.
 
 ## v1.0.0 - 2026-12-23
 

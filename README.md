@@ -54,6 +54,15 @@ Built on a **C/C++ Engine Room, Python Cockpit** architecture, Harmonia keeps UI
 - Windows N editions may require Microsoft's free Media Feature Pack
 - Opus is not advertised as built-in local playback in the FFmpeg-free release; use an external player with loopback or Line-In
 
+## macOS preview build
+
+A GitHub Actions macOS build produces an unsigned Apple-Silicon app for testing. Download `Harmonia-macos-unsigned` from the latest successful macOS workflow run, unzip it, and allow it through **System Settings → Privacy & Security → Open Anyway**.
+
+- The preview uses macOS `Application Support/Harmonia` for settings and the library database.
+- Install BlackHole to capture system audio; microphone and line-input capture are also supported.
+- Windows global hotkeys are unavailable on macOS.
+- This artifact is unsigned and Apple-Silicon-only. Intel Mac support requires a separate build.
+
 The shareable release excludes PyAV/FFmpeg codecs and Qt Multimedia plugins. Open-source licensing and third-party notices are not a legal clearance claim; an owner must finalize Harmonia's own license and artwork provenance before public redistribution.
 
 ## Building from source on Windows
