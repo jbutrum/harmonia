@@ -358,9 +358,11 @@ def evaluate_signal_hint(
 ) -> tuple[str, str]:
     """Return a calm, plain-English (severity, message) status hint for schools & artists."""
     is_mic = input_mode == "microphone"
+    system = "Mac" if sys.platform == "darwin" else "Windows"
+    privacy = "System Settings > Privacy & Security" if sys.platform == "darwin" else "Windows Privacy"
     if not stream_alive:
         if is_mic:
-            return ("warn", "Microphone unavailable — check Windows Privacy > Microphone settings")
+            return ("warn", f"Microphone unavailable — check {privacy} > Microphone settings")
         return ("warn", "Waiting for audio device...")
     recent = last_audio_age >= 0.0 and last_audio_age < 1.50
     if recent and peak_dbfs >= -1.0:
@@ -370,8 +372,8 @@ def evaluate_signal_hint(
     if recent and (rms_dbfs >= noise_gate_db or peak_dbfs >= noise_gate_db + 3.0):
         if -55.0 < peak_dbfs < -34.0:
             if is_mic:
-                return ("quiet", "Mic very quiet — raise Mic Boost or Windows mic level")
-            return ("quiet", "Very quiet — check Windows/mixer volume")
+                return ("quiet", f"Mic very quiet — raise Mic Boost or {system} mic level")
+            return ("quiet", f"Very quiet — check {system}/mixer volume")
         return ("ok", "Live microphone connected" if is_mic else "Live audio connected")
     if is_mic:
         return ("idle", "Microphone ready — speak, clap, or play music")
@@ -382,6 +384,7 @@ class LoopbackEngine:
     """Captures Windows default loopback, pinned loopback, or physical Line-In/Mic."""
 
     HOLD_SEC = 0.50
+    component_name = "PyAudioWPatch"
 
     def __init__(self, ring_buffer: AudioRingBuffer) -> None:
         self._ring_buffer = ring_buffer

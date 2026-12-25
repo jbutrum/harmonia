@@ -39,7 +39,7 @@ from PySide6.QtGui import QAction, QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QLineEdit, QMenu, QSystemTrayIcon  # noqa: E402
 
 from app.assets import get_asset_loader  # noqa: E402
-from app.audio_loopback import LoopbackEngine  # noqa: E402
+from app.audio_capture_portable import make_capture_engine  # noqa: E402
 from app.audio_player import LocalAudioPlayer  # noqa: E402
 from app.control_window import ControlWindow  # noqa: E402
 from app.dsp import AudioRingBuffer, DspEngine, TestSignalGenerator  # noqa: E402
@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     player.set_volume(state.volume)
     player.set_pre_fader(state.pre_fader)
     player.set_output_device(state.playback_device_name)
-    loopback = LoopbackEngine(ring_buffer=ring_buffer)
+    loopback = make_capture_engine(ring_buffer)
 
     output_window = OutputWindow(
         state,
@@ -397,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Start live audio capture automatically on launch when not in built-in player mode
     if state.input_mode != "local_player":
-        if LoopbackEngine.is_available():
+        if loopback.is_available():
             if not smoke_test:
                 control_window.set_input_mode(state.input_mode, start_stream=True)
             else:

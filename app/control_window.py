@@ -3274,7 +3274,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
 
     def _update_audio_source_ui(self, now: float | None = None) -> None:
         mode = self.state.input_mode
-        lb_avail = LoopbackEngine.is_available()
+        lb_avail = self.loopback.is_available()
         is_live = mode != "local_player"
         self.cmb_device.setEnabled(lb_avail and mode in ("pinned_loopback", "microphone", "line_in"))
         self.easy_cmb_device.setEnabled(lb_avail and mode in ("pinned_loopback", "microphone", "line_in"))
@@ -3337,7 +3337,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             else:
                 active_now = (
                     last_audio > 0.0
-                    and age <= LoopbackEngine.HOLD_SEC
+                    and age <= self.loopback.HOLD_SEC
                     and (rms_db >= active_gate or peak_db >= active_gate + 3.0)
                 )
                 if active_now:
@@ -3456,11 +3456,11 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         if mode not in INPUT_MODES:
             mode = "default_loopback"
 
-        if mode != "local_player" and not LoopbackEngine.is_available():
+        if mode != "local_player" and not self.loopback.is_available():
             QMessageBox.information(
                 self,
                 "Live Audio Unavailable",
-                "PyAudioWPatch is not installed in this environment.\n"
+                f"{self.loopback.component_name} is not installed in this environment.\n"
                 "Switching to Built-In Media Player mode.",
             )
             mode = "local_player"
@@ -3561,8 +3561,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
                 self.cmb_device.addItem("(Built-In Library — Direct PCM)")
                 self.easy_cmb_device.addItem("(Built-In Music Files)")
                 return
-            if not LoopbackEngine.is_available():
-                self.cmb_device.addItem("(PyAudioWPatch not installed)")
+            if not self.loopback.is_available():
+                self.cmb_device.addItem(f"({self.loopback.component_name} not installed)")
                 self.easy_cmb_device.addItem("(Unavailable)")
                 return
             if mode == "default_loopback":
@@ -4783,7 +4783,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.player.pause()
         if (not audio_only) and self.state.bg_mode != "Transparent":
             self._on_bg_mode_changed("Transparent")
-        if LoopbackEngine.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
+        if self.loopback.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
             self.set_input_mode("default_loopback", start_stream=True)
         self.lbl_now_playing.setText(f"Stream: {target}")
         self.btn_play.setText("Pause")
@@ -4865,7 +4865,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.player.pause()
             if (not audio_only) and self.state.bg_mode != "Transparent":
                 self._on_bg_mode_changed("Transparent")
-            if LoopbackEngine.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
+            if self.loopback.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
                 self.set_input_mode("default_loopback", start_stream=True)
             self.lbl_now_playing.setText(f"Stream: {target}")
             self.btn_play.setText("Pause")
@@ -4971,7 +4971,7 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.player.pause()
             if (not audio_only) and self.state.bg_mode != "Transparent":
                 self._on_bg_mode_changed("Transparent")
-            if LoopbackEngine.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
+            if self.loopback.is_available() and self.state.input_mode not in ("default_loopback", "pinned_loopback"):
                 self.set_input_mode("default_loopback", start_stream=True)
             self.lbl_now_playing.setText(f"Playlist: {Path(path_str).name}")
             self.btn_play.setText("Pause")

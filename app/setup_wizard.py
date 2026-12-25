@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import threading
 import time
 from typing import Callable
@@ -30,6 +31,11 @@ from app.audio_loopback import LoopbackEngine, evaluate_signal_hint
 from app.audio_player import LocalAudioPlayer
 from app.output_window import OutputWindow
 from app.state import STARTER_LOOKS, AppState, active_noise_gate_db, clamp_state
+
+SYSTEM = "Mac" if sys.platform == "darwin" else "Windows"
+FOLLOW_OUTPUT = (
+    "System audio through BlackHole" if sys.platform == "darwin" else "Follow Windows Default Output"
+)
 
 
 class ActiveOutputScanWorker(QThread):
@@ -197,12 +203,12 @@ class QuickSetupWizard(QDialog):
         c_pc = self._make_choice_card(
             "pc",
             "Existing Audio Playing on This PC",
-            "Spotify, YouTube, VLC, PowerPoint, or any Windows audio playing right now.",
+            f"Spotify, YouTube, VLC, PowerPoint, or any {SYSTEM} audio playing right now.",
             lambda: self._select_source_card("pc"),
         )
         pc_row = QHBoxLayout()
         self.cmb_pc_outputs = QComboBox()
-        self.cmb_pc_outputs.addItem("Follow Windows Default Output", "")
+        self.cmb_pc_outputs.addItem(FOLLOW_OUTPUT, "")
         self.cmb_pc_outputs.currentIndexChanged.connect(self._on_pc_output_changed)
         self.btn_scan_outputs = QPushButton("Scan Active")
         self.btn_scan_outputs.setObjectName("compactBtn")
@@ -360,7 +366,7 @@ class QuickSetupWizard(QDialog):
             self.loopback.stop()
 
     def _start_active_scan(self) -> None:
-        if not LoopbackEngine.is_available():
+        if not self.loopback.is_available():
             self.lbl_hint.setText("System audio loopback isn't available here — use Local Music Files.")
             return
         if self._scan_worker is not None and self._scan_worker.isRunning():
@@ -378,7 +384,7 @@ class QuickSetupWizard(QDialog):
         self.cmb_pc_outputs.blockSignals(True)
         try:
             self.cmb_pc_outputs.clear()
-            self.cmb_pc_outputs.addItem("Follow Windows Default Output", "")
+            self.cmb_pc_outputs.addItem(FOLLOW_OUTPUT, "")
             best_active_idx = 0
             for idx, r in enumerate(results, start=1):
                 tag = "● ACTIVE  " if r["has_signal"] else ("(Default) " if r["is_default"] else "")
