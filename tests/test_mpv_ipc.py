@@ -1,5 +1,7 @@
 """mpv control over a Unix socket, simulated so that it also runs on Windows (which has no AF_UNIX)."""
 
+from __future__ import annotations  # FakeMpv.socket would shadow the module in later annotations
+
 import json
 import socket
 import threading
