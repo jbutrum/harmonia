@@ -66,3 +66,20 @@ jobs:
           name: Harmonia-macos-${{ matrix.chip }}-unsigned
           path: Harmonia-macos-${{ matrix.chip }}.zip
           retention-days: 30
+
+      - name: Explain how to download and open Harmonia
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## Harmonia macOS download: ${{ matrix.chip }}
+
+          Download **Harmonia-macos-${{ matrix.chip }}-unsigned** from this workflow run.
+
+          1. Unzip the artifact and move `Harmonia.app` to **Applications**.
+          2. Open the app once.
+          3. If macOS blocks it, open **System Settings → Privacy & Security** and choose **Open Anyway**.
+          4. Confirm with **Open**.
+
+          This build is unsigned and expires from GitHub after 30 days.
+
+          Full instructions: [MACOS_DOWNLOAD.md](https://github.com/jbutrum/harmonia/blob/main/MACOS_DOWNLOAD.md)
+          EOF

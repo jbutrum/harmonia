@@ -54,14 +54,26 @@ Built on a **C/C++ Engine Room, Python Cockpit** architecture, Harmonia keeps UI
 - Windows N editions may require Microsoft's free Media Feature Pack
 - Opus is not advertised as built-in local playback in the FFmpeg-free release; use an external player with loopback or Line-In
 
-## macOS preview build
+## macOS preview builds
 
-GitHub Actions produces unsigned macOS apps for both Apple-Silicon and Intel Macs for testing. Download `Harmonia-macos-apple-silicon-unsigned` or `Harmonia-macos-intel-unsigned` from the latest successful macOS workflow run, unzip it, and allow it through **System Settings → Privacy & Security → Open Anyway**.
+GitHub Actions produces unsigned macOS apps for both Apple-Silicon and Intel Macs.
+
+| Your Mac | Download |
+| --- | --- |
+| Apple M1/M2/M3/M4 or another Apple-Silicon Mac | `Harmonia-macos-apple-silicon-unsigned` |
+| Intel Mac | `Harmonia-macos-intel-unsigned` |
+
+1. Open the [macOS workflow page](https://github.com/jbutrum/harmonia/actions/workflows/macos.yml).
+2. Open the newest run marked **passed**.
+3. Download the artifact that matches your Mac under **Artifacts**.
+4. Unzip it and move `Harmonia.app` to **Applications**.
+5. If macOS blocks it, open **System Settings → Privacy & Security**, then choose **Open Anyway**.
+
+For chip detection, installation, BlackHole setup, and testing steps, follow [MACOS_DOWNLOAD.md](MACOS_DOWNLOAD.md).
 
 - The preview uses macOS `Application Support/Harmonia` for settings and the library database.
-- Install BlackHole to capture system audio; microphone and line-input capture are also supported.
 - Windows global hotkeys are unavailable on macOS.
-- These artifacts are unsigned. Choose the download that matches your Mac's chip.
+- The artifacts are unsigned; signing and notarization require a future Apple Developer setup.
 
 The shareable release excludes PyAV/FFmpeg codecs and Qt Multimedia plugins. Open-source licensing and third-party notices are not a legal clearance claim; an owner must finalize Harmonia's own license and artwork provenance before public redistribution.
 
