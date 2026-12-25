@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from typing import Any
@@ -17,33 +18,43 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from app.dsp import AudioRingBuffer, DspEngine
 from app.lyrics import load_lyrics_for_track
 from app.palettes import sample_palette
+from app.platform_paths import MAC_PROGRAM_DIRS, executable_name, helper_roots
 from app.state import AppState
 from visualizers.analyzer import AudioFrameAnalyzer
 from visualizers.presets import get_preset
 
 
-def discover_ffmpeg(app_root: Path | None = None) -> Path | None:
-    """Check .\\bin\\ffmpeg.exe, .\\bin\\ffmpeg*\\**\\ffmpeg.exe, tools\\ffmpeg\\, then PATH."""
+def discover_ffmpeg(app_root: Path | None = None, platform: str | None = None) -> Path | None:
+    """Check bin/ffmpeg, bin/ffmpeg*/**, tools/ffmpeg/, then PATH (and Homebrew on a Mac)."""
+    platform = platform or sys.platform
+    exe = executable_name("ffmpeg", platform)
     if app_root is not None:
-        root = Path(app_root)
-        candidates = [
-            root / "bin" / "ffmpeg.exe",
-            root / "bin" / "ffmpeg" / "ffmpeg.exe",
-            root / "bin" / "ffmpeg" / "bin" / "ffmpeg.exe",
-            root / "tools" / "ffmpeg" / "ffmpeg.exe",
-            root / "ffmpeg.exe",
-        ]
-        bin_dir = root / "bin"
-        if bin_dir.is_dir():
-            for sub in sorted(bin_dir.glob("ffmpeg*")):
-                if sub.is_dir():
-                    candidates.append(sub / "ffmpeg.exe")
-                    candidates.append(sub / "bin" / "ffmpeg.exe")
+        candidates: list[Path] = []
+        for root in helper_roots(app_root, platform):
+            candidates += [
+                root / "bin" / exe,
+                root / "bin" / "ffmpeg" / exe,
+                root / "bin" / "ffmpeg" / "bin" / exe,
+                root / "tools" / "ffmpeg" / exe,
+                root / exe,
+            ]
+            bin_dir = root / "bin"
+            if bin_dir.is_dir():
+                for sub in sorted(bin_dir.glob("ffmpeg*")):
+                    if sub.is_dir():
+                        candidates.append(sub / exe)
+                        candidates.append(sub / "bin" / exe)
         for cand in candidates:
             if cand.is_file():
                 return cand
     found = shutil.which("ffmpeg")
-    return Path(found) if found else None
+    if found:
+        return Path(found)
+    if platform == "darwin":
+        for folder in MAC_PROGRAM_DIRS:
+            if (Path(folder) / exe).is_file():
+                return Path(folder) / exe
+    return None
 
 
 def decode_audio_mono(audio_path: Path, ffmpeg_path: Path | None, sample_rate: int = 48000) -> np.ndarray:

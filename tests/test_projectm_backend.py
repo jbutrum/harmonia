@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication
 
+from app.platform_paths import projectm_library_names
 from backends.projectm_backend import (
     ProjectMController,
     discover_default_milk_folder,
@@ -44,7 +45,7 @@ class TestProjectMBackend(unittest.TestCase):
                 ctrl = ProjectMController(app_root=Path(tmp))
                 ok, msg = ctrl.ensure_started(0, 0, 640, 360)
                 self.assertFalse(ok)
-                self.assertIn("projectM-4.dll", msg)
+                self.assertIn(projectm_library_names()[0], msg)
 
     def test_bundled_milk_folder_discovery(self) -> None:
         root = Path(__file__).resolve().parent.parent

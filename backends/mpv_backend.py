@@ -13,8 +13,16 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any
+
+from app.platform_paths import (
+    MAC_PROGRAM_DIRS,
+    executable_name,
+    helper_folder_label,
+    helper_roots,
+)
 
 
 VIDEO_FILE_EXTS: tuple[str, ...] = (".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v")
@@ -25,42 +33,34 @@ def is_web_url(target: str) -> bool:
     return s.startswith("http://") or s.startswith("https://")
 
 
-def discover_mpv_binaries(app_root: Path | None) -> tuple[Path | None, Path | None]:
-    """Check .\\bin\\mpv.exe / .\\bin\\yt-dlp.exe first, then tools\\mpv\\, then PATH."""
-    mpv_path: Path | None = None
-    ytdlp_path: Path | None = None
+def discover_mpv_binaries(
+    app_root: Path | None, platform: str | None = None
+) -> tuple[Path | None, Path | None]:
+    """Check bin/, bin/MPV/, tools/mpv/, then PATH (and Homebrew on a Mac)."""
+    platform = platform or sys.platform
 
-    if app_root is not None:
-        root = Path(app_root)
-        for cand in (
-            root / "bin" / "mpv.exe",
-            root / "bin" / "MPV" / "mpv.exe",
-            root / "tools" / "mpv" / "mpv.exe",
-            root / "mpv.exe",
-        ):
-            if cand.is_file():
-                mpv_path = cand
-                break
-        for cand in (
-            root / "bin" / "yt-dlp.exe",
-            root / "bin" / "MPV" / "yt-dlp.exe",
-            root / "tools" / "mpv" / "yt-dlp.exe",
-            root / "yt-dlp.exe",
-        ):
-            if cand.is_file():
-                ytdlp_path = cand
-                break
-
-    if mpv_path is None:
-        found = shutil.which("mpv")
+    def find(name: str) -> Path | None:
+        exe = executable_name(name, platform)
+        if app_root is not None:
+            for root in helper_roots(app_root, platform):
+                for cand in (
+                    root / "bin" / exe,
+                    root / "bin" / "MPV" / exe,
+                    root / "tools" / "mpv" / exe,
+                    root / exe,
+                ):
+                    if cand.is_file():
+                        return cand
+        found = shutil.which(name)
         if found:
-            mpv_path = Path(found)
-    if ytdlp_path is None:
-        found_yt = shutil.which("yt-dlp")
-        if found_yt:
-            ytdlp_path = Path(found_yt)
+            return Path(found)
+        if platform == "darwin":
+            for folder in MAC_PROGRAM_DIRS:
+                if (Path(folder) / exe).is_file():
+                    return Path(folder) / exe
+        return None
 
-    return mpv_path, ytdlp_path
+    return find("mpv"), find("yt-dlp")
 
 
 class MpvBackend:
@@ -105,7 +105,7 @@ class MpvBackend:
 
     def status_summary(self) -> str:
         if not self.is_available():
-            return "Web streaming requires mpv + yt-dlp in .\\bin\\ or PATH"
+            return f"Web streaming requires mpv + yt-dlp in {helper_folder_label()} or PATH"
         if self.is_running() and self._current_target:
             state = "Paused" if self._paused else "Playing"
             mode = "Audio" if self._audio_only else "Video"
@@ -117,7 +117,7 @@ class MpvBackend:
             return f"{state} ({mode}): {name}"
         if self.ytdlp_available():
             return "Ready (mpv + yt-dlp)"
-        return "mpv ready (add yt-dlp.exe in .\\bin\\ for web URLs)"
+        return f"mpv ready (add {executable_name('yt-dlp')} in {helper_folder_label()} for web URLs)"
 
     def _build_launch_args(
         self,
@@ -217,9 +217,9 @@ class MpvBackend:
             return False, "Enter a video/audio URL or choose a local video file."
         self.refresh_binaries()
         if not self.is_available():
-            return False, "Web streaming requires mpv + yt-dlp in .\\bin\\ or PATH."
+            return False, f"Web streaming requires mpv + yt-dlp in {helper_folder_label()} or PATH."
         if is_web_url(clean) and not self.ytdlp_available():
-            return False, "Web streaming requires yt-dlp.exe in .\\bin\\ or PATH."
+            return False, f"Web streaming requires {executable_name('yt-dlp')} in {helper_folder_label()} or PATH."
 
         geo_changed = bool(audio_only) != bool(self._audio_only)
         self._audio_only = bool(audio_only)

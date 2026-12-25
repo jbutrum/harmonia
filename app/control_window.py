@@ -107,7 +107,7 @@ from app.output_window import (
     recommended_max_bands,
 )
 from app.palettes import PALETTE_NAMES, palette_anchor_hexes, palette_anchor_hexes_7
-from app.platform_paths import data_root
+from app.platform_paths import data_root, executable_name, helper_folder_label
 from app.setup_wizard import QuickSetupWizard
 from app.state import (
     BAR_SHAPES,
@@ -763,9 +763,9 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         _has_ffmpeg = discover_ffmpeg(self.app_root) is not None
         self.btn_export_video.setEnabled(_has_ffmpeg)
         self.btn_export_video.setToolTip(
-            "Export deterministic offline .mp4 video via ffmpeg.exe"
+            f"Export deterministic offline .mp4 video via {executable_name('ffmpeg')}"
             if _has_ffmpeg
-            else "Offline MP4 export requires ffmpeg.exe in .\\bin\\ or PATH"
+            else f"Offline MP4 export requires {executable_name('ffmpeg')} in {helper_folder_label()} or PATH"
         )
         self.btn_export_video.clicked.connect(self._on_open_export_video_dialog)
 

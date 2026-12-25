@@ -6,41 +6,44 @@ import ctypes
 from pathlib import Path
 import random
 import shutil
+import sys
 from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtOpenGL import QOpenGLWindow
 
+from app.platform_paths import MAC_LIBRARY_DIRS, helper_folder_label, helper_roots, projectm_library_names
+
 PROJECTM_MONO = 1
 PROJECTM_STEREO = 2
 
 
-def discover_projectm_dll(app_root: Path | None = None) -> Path | None:
-    """Locate projectM-4.dll on demand inside .\\bin\\libprojectM-4.1.8\\** or PATH."""
+def discover_projectm_dll(app_root: Path | None = None, platform: str | None = None) -> Path | None:
+    """Locate the projectM library in bin/, bin/libprojectM-4.1.8/** or PATH (and Homebrew on a Mac)."""
+    platform = platform or sys.platform
+    names = projectm_library_names(platform)
     candidates: list[Path] = []
     if app_root is not None:
-        root = Path(app_root)
-        candidates.extend(
-            [
-                root / "bin" / "projectM-4.dll",
-                root / "bin" / "libprojectM-4.dll",
-                root / "bin" / "libprojectM-4.1.8" / "projectM-4.dll",
-                root / "bin" / "libprojectM-4.1.8" / "libprojectM-4.dll",
-            ]
-        )
-        pm_dir = root / "bin" / "libprojectM-4.1.8"
-        if pm_dir.is_dir():
-            for name in ("projectM-4.dll", "libprojectM-4.dll"):
-                for found in pm_dir.rglob(name):
-                    candidates.append(found)
+        for root in helper_roots(app_root, platform):
+            candidates.extend(root / "bin" / name for name in names)
+            pm_dir = root / "bin" / "libprojectM-4.1.8"
+            candidates.extend(pm_dir / name for name in names)
+            if pm_dir.is_dir():
+                for name in names:
+                    candidates.extend(pm_dir.rglob(name))
     for cand in candidates:
         if cand.is_file():
             return cand
-    for name in ("projectM-4.dll", "libprojectM-4.dll"):
+    for name in names:
         which = shutil.which(name)
         if which:
             return Path(which)
+    if platform == "darwin":
+        for folder in MAC_LIBRARY_DIRS:
+            for name in names:
+                if (Path(folder) / name).is_file():
+                    return Path(folder) / name
     return None
 
 
@@ -251,7 +254,8 @@ class ProjectMController:
         dll = self.dll_path()
         n = len(self.presets)
         if dll is None:
-            return f"projectM-4.dll not found in .\\bin\\libprojectM-4.1.8 ({n} .milk presets indexed)"
+            where = f"{helper_folder_label()}libprojectM-4.1.8"
+            return f"{projectm_library_names()[0]} not found in {where} ({n} .milk presets indexed)"
         if n == 0:
             return f"projectM-4 ready ({dll.name}) — choose a .milk preset folder"
         cur = self.presets[self.current_index].name if 0 <= self.current_index < n else ""
@@ -261,7 +265,9 @@ class ProjectMController:
     def ensure_started(self, x: int, y: int, w: int, h: int, fps: int = 60, soft_cut: float = 3.0, locked: bool = False) -> tuple[bool, str]:
         dll = self.dll_path()
         if dll is None:
-            self._last_error = "projectM-4.dll not found in .\\bin\\libprojectM-4.1.8 or PATH."
+            self._last_error = (
+                f"{projectm_library_names()[0]} not found in {helper_folder_label()}libprojectM-4.1.8 or PATH."
+            )
             return False, self._last_error
         try:
             if self._api is None:

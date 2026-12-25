@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.platform_paths import data_root
+from app.platform_paths import data_root, executable_name, helper_folder_label
 from app.state import AppState
 from backends.ffmpeg_export import VideoExportWorker, discover_ffmpeg
 from visualizers.presets import list_presets
@@ -114,7 +114,7 @@ class ExportVideoDialog(QDialog):
         self.lbl_status = QLabel(
             f"Ready (ffmpeg: {self.ffmpeg_path.name})"
             if self.ffmpeg_path
-            else "Offline MP4 export requires ffmpeg.exe in .\\bin\\ or PATH."
+            else f"Offline MP4 export requires {executable_name('ffmpeg')} in {helper_folder_label()} or PATH."
         )
         root.addWidget(self.lbl_status)
 
