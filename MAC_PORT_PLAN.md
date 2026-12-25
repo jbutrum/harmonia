@@ -44,7 +44,7 @@ built-in image. The plan leaves it that way.
 ## Status and remaining decisions
 
 1. **Porting steps 0 to 5:** complete. The macOS GitHub Actions build is passing.
-2. **Mac architecture:** the current workflow builds Apple Silicon only. Add an Intel build only if a real Intel Mac needs testing.
+2. **Mac architecture:** the workflow builds both Apple Silicon and Intel artifacts. Device testing still determines whether each build works beyond a successful startup smoke test.
 3. **Signing:** unsigned previews require **Open Anyway**. Signing and notarization require an Apple Developer account and remain optional for later.
 4. **Global hotkeys:** unavailable in the macOS build; Windows behavior is unchanged.
 
