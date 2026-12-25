@@ -35,7 +35,7 @@ import ctypes  # noqa: E402
 from ctypes import wintypes  # noqa: E402
 import numpy as np  # noqa: E402
 from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QObject, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QAction, QGuiApplication, QIcon  # noqa: E402
+from PySide6.QtGui import QAction, QFont, QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QLineEdit, QMenu, QSystemTrayIcon  # noqa: E402
 
 from app.assets import get_asset_loader  # noqa: E402
@@ -45,7 +45,7 @@ from app.control_window import ControlWindow  # noqa: E402
 from app.dsp import AudioRingBuffer, DspEngine, TestSignalGenerator  # noqa: E402
 from app.library import MusicLibrary  # noqa: E402
 from app.output_window import BlackCurtainWindow, OutputWindow, SimulatorWindow  # noqa: E402
-from app.platform_paths import data_root  # noqa: E402
+from app.platform_paths import MAC_FONT_SUBSTITUTES, data_root, global_hotkeys_available  # noqa: E402
 from app.state import (  # noqa: E402
     BG_MODES,
     VISUAL_MODES,
@@ -248,6 +248,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     app = QApplication(sys.argv)
     app.setApplicationName("Harmonia")
+    if sys.platform == "darwin":
+        for windows_font, mac_font in MAC_FONT_SUBSTITUTES.items():
+            QFont.insertSubstitution(windows_font, mac_font)
 
     ico_path = asset_loader.ico_path() or get_asset_path("harmonia.ico")
     emblem_alpha = asset_loader.get_path("emblem", "alpha")
@@ -354,9 +357,10 @@ def main(argv: list[str] | None = None) -> int:
         tray = QSystemTrayIcon(app_icon, app)
         tray.setToolTip("Harmonia — Sound & Light Visualizer")
         tray_menu = QMenu()
-        act_show = QAction("Show Console (Ctrl+Shift+H)", tray_menu)
+        hotkeys = global_hotkeys_available()
+        act_show = QAction("Show Console" + (" (Ctrl+Shift+H)" if hotkeys else ""), tray_menu)
         act_show.triggered.connect(show_and_raise_console)
-        act_bo = QAction("Blackout Output (Ctrl+Shift+B)", tray_menu)
+        act_bo = QAction("Blackout Output" + (" (Ctrl+Shift+B)" if hotkeys else ""), tray_menu)
         act_bo.triggered.connect(control_window.toggle_blackout)
         act_reset = QAction("Reset Safe Output Window", tray_menu)
         act_reset.triggered.connect(control_window.reset_safe_output_window)

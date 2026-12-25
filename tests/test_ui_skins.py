@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 
-from app.audio_loopback import LoopbackEngine
+from app.audio_capture_portable import make_capture_engine
 from app.audio_player import LocalAudioPlayer
 from app.control_window import ControlWindow
 from app.dsp import AudioRingBuffer
@@ -95,7 +95,7 @@ class SkinTests(unittest.TestCase):
             state = AppState(input_mode="local_player")
             ring = AudioRingBuffer()
             player = LocalAudioPlayer(ring)
-            loopback = LoopbackEngine(ring)
+            loopback = make_capture_engine(ring)
             output = OutputWindow(state, app_root=root)
             with patch.object(LocalAudioPlayer, "list_playback_devices", return_value=[]):
                 control = ControlWindow(state, root, player, loopback, output, lambda: None)
@@ -145,7 +145,7 @@ class SkinTests(unittest.TestCase):
             ring = AudioRingBuffer()
             output = OutputWindow(state, app_root=root)
             with patch.object(LocalAudioPlayer, "list_playback_devices", return_value=[]):
-                control = ControlWindow(state, root, LocalAudioPlayer(ring), LoopbackEngine(ring), output, lambda: None)
+                control = ControlWindow(state, root, LocalAudioPlayer(ring), make_capture_engine(ring), output, lambda: None)
             try:
                 control.show()
                 control.resize(768, 900)

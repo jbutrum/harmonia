@@ -107,7 +107,7 @@ from app.output_window import (
     recommended_max_bands,
 )
 from app.palettes import PALETTE_NAMES, palette_anchor_hexes, palette_anchor_hexes_7
-from app.platform_paths import data_root, executable_name, helper_folder_label
+from app.platform_paths import data_root, executable_name, global_hotkeys_available, helper_folder_label
 from app.setup_wizard import QuickSetupWizard
 from app.state import (
     BAR_SHAPES,
@@ -789,7 +789,8 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.btn_blackout = QPushButton("■ BLACKOUT")
         self.btn_blackout.setObjectName("blackoutBtn")
         self.btn_blackout.setCheckable(True)
-        self.btn_blackout.setToolTip("Stop visuals [Space] — Fade Out (default) or Hard Cut; Ctrl+Shift+B = Instant E-Stop")
+        self.btn_blackout.setToolTip("Stop visuals [Space] — Fade Out (default) or Hard Cut"
+            + ("; Ctrl+Shift+B = Instant E-Stop" if global_hotkeys_available() else ""))
         self.btn_blackout.toggled.connect(self._on_blackout_toggled)
 
         self.btn_freeze = QPushButton("Freeze")
@@ -5994,8 +5995,14 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         sc_grid.setSpacing(6)
         shortcuts = [
             ("Space", "Blackout (Fade Out / Unblackout)"),
-            ("Ctrl+Shift+B", "Instant Emergency Blackout"),
-            ("Ctrl+Shift+H", "Rescue Console & Reset Safe Output"),
+            *(
+                [
+                    ("Ctrl+Shift+B", "Instant Emergency Blackout"),
+                    ("Ctrl+Shift+H", "Rescue Console & Reset Safe Output"),
+                ]
+                if global_hotkeys_available()
+                else [("Global hotkeys", "Not available on this system — use the Blackout button or tray menu")]
+            ),
             ("F", "Freeze / Unfreeze Visuals"),
             ("S", "Flash Burst"),
             ("T", "Toggle Transparent / Solid Black"),

@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QLabel
 
-from app.audio_loopback import LoopbackEngine
+from app.audio_capture_portable import make_capture_engine
 from app.audio_player import LocalAudioPlayer
 from app.control_window import ControlWindow
 from app.dsp import AudioRingBuffer
@@ -32,7 +32,7 @@ class FaderWindowTests(unittest.TestCase):
         self.state = AppState(input_mode="local_player")
         ring = AudioRingBuffer()
         self.player = LocalAudioPlayer(ring)
-        self.loopback = LoopbackEngine(ring)
+        self.loopback = make_capture_engine(ring)
         self.output = OutputWindow(self.state, app_root=self.root)
         with patch.object(LocalAudioPlayer, "list_playback_devices", return_value=[]):
             self.control = ControlWindow(

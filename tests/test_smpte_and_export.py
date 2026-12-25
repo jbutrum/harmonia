@@ -8,6 +8,7 @@ from unittest.mock import patch
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
+from app.platform_paths import executable_name
 from app.command_bus import CommandBus
 from app.smpte import LtcDecoder, TimecodeCueScheduler, seconds_to_smpte, smpte_to_seconds
 from app.state import AppState
@@ -90,7 +91,7 @@ class TestSmpteAndExport(unittest.TestCase):
                 self.assertIsNone(discover_ffmpeg(Path(tmp)))
                 dlg = ExportVideoDialog(AppState(), app_root=Path(tmp))
                 self.assertFalse(dlg.btn_export.isEnabled())
-                self.assertIn("ffmpeg.exe", dlg.lbl_status.text())
+                self.assertIn(executable_name("ffmpeg"), dlg.lbl_status.text())
                 dlg.close()
 
 

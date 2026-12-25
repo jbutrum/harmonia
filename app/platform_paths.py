@@ -47,3 +47,12 @@ def helper_folder_label(platform: str | None = None) -> str:
     if (platform or sys.platform) == "darwin":
         return "~/Library/Application Support/Harmonia/bin/"
     return ".\\bin\\"
+
+
+# Windows fonts Harmonia names, and what a Mac uses in their place.
+MAC_FONT_SUBSTITUTES: dict[str, str] = {"Segoe UI": "Helvetica Neue", "Consolas": "Menlo"}
+
+
+def global_hotkeys_available(platform: str | None = None) -> bool:
+    """System-wide rescue hotkeys are a Win32 feature."""
+    return (platform or sys.platform) == "win32"
