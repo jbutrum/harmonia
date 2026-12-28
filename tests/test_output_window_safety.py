@@ -76,6 +76,28 @@ class OutputWindowSafetyTests(unittest.TestCase):
         fallback = OutputWindow.safe_fallback_geometry(None)
         self.assertEqual(fallback, (80, 80, 640, 360))
 
+    def test_bars_snap_to_bottom_of_display_area(self) -> None:
+        import numpy as np
+        from PySide6.QtGui import QImage, QPainter
+
+        app = QApplication.instance() or QApplication([])
+        state = AppState(bg_mode="Black", mode="Bars", output_w=240, output_h=140, edge_pad=16, snap_bottom=True)
+        output = OutputWindow(state)
+        output._levels = np.full(32, 0.8, dtype=np.float32)
+        output._peaks = np.full(32, 0.8, dtype=np.float32)
+
+        img = QImage(240, 140, QImage.Format.Format_ARGB32_Premultiplied)
+        p = QPainter(img)
+        output.render_canvas(p, 240, 140, logical_ref_h=140)
+        p.end()
+
+        # Bottom row (y=139) should have non-black bar pixels when snap_bottom=True
+        bottom_non_black = any(
+            (img.pixelColor(x, 139).red() + img.pixelColor(x, 139).green() + img.pixelColor(x, 139).blue()) > 0
+            for x in range(16, 224)
+        )
+        self.assertTrue(bottom_non_black)
+
 
 if __name__ == "__main__":
     unittest.main()

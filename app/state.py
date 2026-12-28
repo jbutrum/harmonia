@@ -603,6 +603,7 @@ class AppState:
     led_gamma: float = 1.0
     eq_opacity: float = 1.0
     edge_pad: int = 0
+    snap_bottom: bool = True
     symmetry: bool = False
     peak_caps: bool = True
     peak_effect: str = "classic"
@@ -865,6 +866,7 @@ def clamp_state(state: AppState) -> AppState:
     state.led_gamma = max(1.0, min(2.6, float(state.led_gamma)))
     state.eq_opacity = max(0.10, min(1.0, float(state.eq_opacity)))
     state.edge_pad = max(0, min(64, int(state.edge_pad)))
+    state.snap_bottom = bool(state.snap_bottom)
     state.flash = max(0.0, min(1.0, float(state.flash)))
 
     state.symmetry = bool(state.symmetry)

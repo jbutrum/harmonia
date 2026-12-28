@@ -533,7 +533,9 @@ class CompositorPanel(QWidget):
                 p = Path(path_str)
                 self.compositor.state.deck[lyr][col] = ClipSlot(kind="image", label=p.stem[:14], target=str(p))
         elif chosen == act_col:
-            c = QColorDialog.getColor(parent=self)
+            from app.ui.widgets import pick_hermes_color
+
+            c = pick_hermes_color("#FFAA00", self, "Pick Color Clip")
             if c.isValid():
                 self.compositor.state.deck[lyr][col] = ClipSlot(kind="color", label=c.name(), target=c.name())
         elif chosen == act_clr:

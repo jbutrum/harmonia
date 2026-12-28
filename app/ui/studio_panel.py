@@ -920,7 +920,9 @@ class StudioPanelMixin:
             "outline": ls.outline_color,
             "box": ls.box_color,
         }.get(role, "#FFFFFF")
-        chosen = QColorDialog.getColor(QColor(cur_hex), self, f"Pick Lyric {role.capitalize()} Color")
+        from app.ui.widgets import pick_hermes_color
+
+        chosen = pick_hermes_color(cur_hex, self, f"Pick Lyric {role.capitalize()} Color")
         if not chosen.isValid():
             return
         hx = f"#{chosen.red():02X}{chosen.green():02X}{chosen.blue():02X}"

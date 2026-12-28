@@ -1834,15 +1834,16 @@ class OutputWindow(QWidget):
         peak_trails: np.ndarray | None = None,
     ) -> None:
         pad = min(int(self.state.edge_pad), max(0, (min(w, h) - 4) // 2))
+        snap_bottom = bool(getattr(self.state, "snap_bottom", True))
         usable_w = max(1, w - 2 * pad)
-        usable_h = max(1, h - 2 * pad)
+        usable_h = max(1, h - pad) if snap_bottom else max(1, h - 2 * pad)
         src_n = int(levels.shape[0])
         levels, peaks = _fit_bands_for_width(levels, peaks, usable_w, self.state.bar_gap)
         peak_alpha, peak_trails = _fit_peak_extras(src_n, usable_w, self.state.bar_gap, peak_alpha, peak_trails)
         n = int(levels.shape[0])
         if n <= 0:
             return
-        base_y = h - pad
+        base_y = h if snap_bottom else h - pad
         cap_h = 1 if h <= 48 else max(2, min(14, int(round(h * 0.012))))
 
         shape = self.state.bar_shape
@@ -1896,15 +1897,16 @@ class OutputWindow(QWidget):
         peak_trails: np.ndarray | None = None,
     ) -> None:
         pad = min(int(self.state.edge_pad), max(0, (min(w, h) - 4) // 2))
+        snap_bottom = bool(getattr(self.state, "snap_bottom", True))
         usable_w = max(1, w - 2 * pad)
-        usable_h = max(1, h - 2 * pad)
+        usable_h = max(1, h - pad) if snap_bottom else max(1, h - 2 * pad)
         src_n = int(levels.shape[0])
         levels, peaks = _fit_bands_for_width(levels, peaks, usable_w, self.state.bar_gap)
         peak_alpha, peak_trails = _fit_peak_extras(src_n, usable_w, self.state.bar_gap, peak_alpha, peak_trails)
         n = int(levels.shape[0])
         if n <= 0:
             return
-        base_y = h - pad
+        base_y = h if snap_bottom else h - pad
 
         if h <= 40:
             brick_h, brick_gap = 2, 1
@@ -2073,9 +2075,10 @@ class OutputWindow(QWidget):
         if n < 2:
             return
         pad = float(min(int(self.state.edge_pad), max(0, int((min(w, h) - 4) // 2))))
+        snap_bottom = bool(getattr(self.state, "snap_bottom", True))
         usable_w = max(1.0, w - 2.0 * pad)
-        usable_h = max(1.0, h - 2.0 * pad)
-        base_y = h - pad
+        usable_h = max(1.0, h - pad) if snap_bottom else max(1.0, h - 2.0 * pad)
+        base_y = h if snap_bottom else h - pad
 
         pts = [
             QPointF(

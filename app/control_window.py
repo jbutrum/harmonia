@@ -2337,10 +2337,15 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
         self.btn_origin_center.setObjectName("compactBtn")
         self.btn_origin_center.setToolTip("Center current W×H on selected screen")
         self.btn_origin_center.clicked.connect(self._on_origin_center)
+        self.btn_origin_bottom = QPushButton("Snap Bottom")
+        self.btn_origin_bottom.setObjectName("compactBtn")
+        self.btn_origin_bottom.setToolTip("Snap current W×H bottom edge to bottom of selected screen")
+        self.btn_origin_bottom.clicked.connect(self._on_snap_bottom)
         self.btn_apply_geo = QPushButton("Apply Geometry")
         self.btn_apply_geo.clicked.connect(self._apply_geometry_from_ui)
         geo_btn_row.addWidget(self.btn_origin_zero)
         geo_btn_row.addWidget(self.btn_origin_center)
+        geo_btn_row.addWidget(self.btn_origin_bottom)
         geo_btn_row.addWidget(self.btn_apply_geo, 1)
         out_grid.addLayout(geo_btn_row, 1, 3)
 
@@ -4394,6 +4399,13 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.spn_y.setValue(int(my + (mh - self.spn_h.value()) // 2))
             self._apply_geometry_from_ui()
 
+    def _on_snap_bottom(self) -> None:
+        data = self.cmb_monitor.currentData()
+        if data:
+            _mx, my, _mw, mh = data
+            self.spn_y.setValue(int(my + mh - self.spn_h.value()))
+            self._apply_geometry_from_ui()
+
     def _update_pending_geometry_cue(self, *_args) -> None:
         if not hasattr(self, "btn_apply_geo"):
             return
@@ -6219,7 +6231,9 @@ class ControlWindow(QWidget, StudioPanelMixin, LibraryPanelMixin):
             self.output_window.update()
 
     def _on_pick_clock_color(self) -> None:
-        chosen = QColorDialog.getColor(QColor(self.state.clock.color), self, "Pick Clock Color")
+        from app.ui.widgets import pick_hermes_color
+
+        chosen = pick_hermes_color(self.state.clock.color, self, "Pick Clock Color")
         if not chosen.isValid():
             return
         self.state.clock.color = f"#{chosen.red():02X}{chosen.green():02X}{chosen.blue():02X}"

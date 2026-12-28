@@ -11,14 +11,17 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QColorDialog,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLayout,
+    QLineEdit,
     QListWidget,
     QMenu,
     QPushButton,
@@ -580,3 +583,87 @@ class LibraryTable(QTableWidget):
 
 class PlaylistTable(LibraryTable):
     """Backwards-compatible alias for LibraryTable."""
+
+
+HERMES_SWATCHES: tuple[tuple[str, str], ...] = (
+    ("Amber", "#FFAA00"),
+    ("White", "#FFFFFF"),
+    ("Cyan", "#00E5FF"),
+    ("Magenta", "#FF0055"),
+    ("Lime", "#7CFC00"),
+    ("Violet", "#7A5CFF"),
+    ("Rose", "#E0249A"),
+    ("Gold", "#F2B94B"),
+    ("Navy", "#173A5E"),
+    ("Bronze", "#A48A5A"),
+    ("Slate", "#1B242D"),
+    ("Black", "#080B12"),
+)
+
+
+def pick_hermes_color(initial_color: str | QColor, parent: QWidget | None = None, title: str = "Pick Color") -> QColor:
+    """Canonical Hermes-style swatch-first color selector with custom hex & wheel fallback."""
+    init_q = QColor(initial_color) if not isinstance(initial_color, QColor) else QColor(initial_color)
+    if not init_q.isValid():
+        init_q = QColor("#FFAA00")
+    selected = QColor(init_q)
+
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    v = QVBoxLayout(dlg)
+    v.setSpacing(10)
+
+    txt_hex = QLineEdit(f"#{selected.red():02X}{selected.green():02X}{selected.blue():02X}")
+    swatch_btns: list[tuple[str, QPushButton]] = []
+
+    def _sync(hx: str) -> None:
+        nonlocal selected
+        q = QColor(hx)
+        if not q.isValid():
+            return
+        selected = q
+        norm = f"#{q.red():02X}{q.green():02X}{q.blue():02X}"
+        if txt_hex.text().upper() != norm:
+            txt_hex.setText(norm)
+        for sw_hex, btn in swatch_btns:
+            active = sw_hex.upper() == norm
+            border = "#F59E0B" if active else "#44403C"
+            bw = "3px" if active else "2px"
+            btn.setStyleSheet(f"background:{sw_hex}; border:{bw} solid {border}; border-radius:6px;")
+
+    grid = QGridLayout()
+    grid.setSpacing(6)
+    for idx, (name, hx) in enumerate(HERMES_SWATCHES):
+        b = QPushButton()
+        b.setFixedSize(34, 34)
+        b.setToolTip(f"{name} ({hx})")
+        b.clicked.connect(lambda _=False, val=hx: (_sync(val), dlg.accept()))
+        swatch_btns.append((hx, b))
+        grid.addWidget(b, idx // 6, idx % 6)
+    v.addLayout(grid)
+
+    row = QHBoxLayout()
+    row.addWidget(QLabel("Hex:"))
+    row.addWidget(txt_hex, 1)
+    btn_custom = QPushButton("Custom...")
+
+    def _open_custom() -> None:
+        chosen = QColorDialog.getColor(selected, dlg, title)
+        if chosen.isValid():
+            _sync(f"#{chosen.red():02X}{chosen.green():02X}{chosen.blue():02X}")
+
+    btn_custom.clicked.connect(_open_custom)
+    row.addWidget(btn_custom)
+    v.addLayout(row)
+
+    txt_hex.textEdited.connect(lambda t: _sync(t.strip()) if len(t.strip()) == 7 else None)
+
+    btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    btns.accepted.connect(dlg.accept)
+    btns.rejected.connect(dlg.reject)
+    v.addWidget(btns)
+
+    _sync(txt_hex.text())
+    if dlg.exec() == QDialog.DialogCode.Accepted:
+        return selected
+    return QColor()
